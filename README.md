@@ -5,7 +5,7 @@ Personal engineering portfolio built for Summer 2027 mechanical design, aerospac
 ## Site
 
 - Home: [kameronschad.github.io](https://kameronschad.github.io/)
-- Projects: six individually linked projects
+- Projects: seven individually linked projects
 - About: education, experience, skills
 - Contact: email, phone, LinkedIn, GitHub, and downloadable resume
 
@@ -17,6 +17,7 @@ Personal engineering portfolio built for Summer 2027 mechanical design, aerospac
 - Confidential Client Design - mechanical CAD and component integration, intentionally excludes client-specific details
 - Scene Shop Fabrication - an 18-foot workstation and four mobile worktables
 - Computational Methods - MATLAB numerical modeling and data analysis
+- Timberline Trebuchet - concept selection, fabrication and testing
 
 ## Implementation
 

@@ -20,7 +20,7 @@ jobs:
           import pikepdf, zipfile, xml.etree.ElementTree as ET, os
           for p in Path('assets').rglob('*.pdf'):
               with pikepdf.open(p) as pdf:
-                  pdf.docinfo.clear()
+                  for key in list(pdf.docinfo.keys()): del pdf.docinfo[key]
                   if '/Metadata' in pdf.Root: del pdf.Root['/Metadata']
                   for obj in pdf.objects:
                       if isinstance(obj,pikepdf.Dictionary) or isinstance(obj,pikepdf.Stream):
@@ -28,7 +28,7 @@ jobs:
                   tmp=p.with_suffix('.tmp.pdf')
                   pdf.save(tmp)
               with pikepdf.open(tmp) as q:
-                  assert not q.docinfo and '/Metadata' not in q.Root
+                  assert len(q.docinfo.keys()) == 0 and '/Metadata' not in q.Root
               os.replace(tmp,p)
               print('Cleaned',p)
           for ext in ('*.docx','*.xlsx'):
@@ -46,6 +46,12 @@ jobs:
                   os.replace(tmp,p)
                   print('Cleaned',p)
           PY
+      - name: Commit sanitized documents independently
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets
+          git diff --cached --quiet || (git commit -m 'Remove embedded document properties' && git push)
       - name: Capture original model renders
         run: |
           python -m http.server 8000 >/tmp/http.log 2>&1 &

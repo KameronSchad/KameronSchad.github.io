@@ -1,4 +1,6 @@
-# Rocket CFD showcase data
+# Archived rocket CFD showcase data (V3–V16)
+
+These datasets document earlier level-3 CFD post-processing. The current V18 homepage film and project still use the later level-7 results; this archive is not the source of those visuals. See the rocket project page for the current study and its limitations.
 
 Source: owner-supplied SOLIDWORKS Flow Simulation tab-separated volume and surface exports, Biconic.txt, Hemisphere.txt, Blunt.txt. All cases are the 120 mph (2112 in/s) external-flow condition. This is post-processing of solved data, not a new CFD run.
 

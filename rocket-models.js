@@ -5,6 +5,15 @@ const download = document.getElementById('rocket-model-download');
 const reset = document.getElementById('rocket-reset');
 const viewport = document.getElementById('rocket-model');
 const status = document.getElementById('rocket-model-status');
+const staticToggle=document.getElementById('rocket-static-toggle');
+const staticPreview=document.getElementById('rocket-static-preview');
+const staticImage=document.getElementById('rocket-static-image');
+let viewerReady=false, viewerResize=()=>{};
+function updateStatic(){staticImage.src='../assets/rocket-static-'+select.value+'.webp';staticImage.alt='Static CAD view of '+select.value+' rocket assembly';}
+function showMode(){const useStatic=!viewerReady||staticToggle.checked;viewport.hidden=useStatic;staticPreview.hidden=!useStatic;viewport.style.display=useStatic?'none':'';staticPreview.style.display=useStatic?'':'none';reset.disabled=useStatic;if(!useStatic)requestAnimationFrame(viewerResize);}
+staticToggle.addEventListener('change',showMode);
+select.addEventListener('change',updateStatic);
+updateStatic();showMode();
 const modelDir = new URL('../assets/models/rocket/', location.href);
 const allowed = new Set(['blunt','hemisphere','biconic','conic','bowed','elliptical','parabolic','ogive']);
 function updateDownload(){
@@ -36,7 +45,7 @@ async function init(){
   const rim=new THREE.DirectionalLight(0xffffff,1.0);rim.position.set(0.1,0.25,-0.4);scene.add(rim);
   const render=()=>renderer.render(scene,camera);
   const resize=()=>{const w=viewport.clientWidth,h=viewport.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();render();};
-  new ResizeObserver(resize).observe(viewport);
+  viewerResize=resize;new ResizeObserver(resize).observe(viewport);
   controls.addEventListener('change',render);
   reset.addEventListener('click',()=>{controls.reset();render();});
   viewport.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','='].includes(e.key))return;e.preventDefault();const offset=camera.position.clone().sub(controls.target);const sph=new THREE.Spherical().setFromVector3(offset);if(e.key==='ArrowLeft')sph.theta-=0.12;if(e.key==='ArrowRight')sph.theta+=0.12;if(e.key==='ArrowUp')sph.phi-=0.12;if(e.key==='ArrowDown')sph.phi+=0.12;if(e.key==='+'||e.key==='=')sph.radius*=0.9;if(e.key==='-')sph.radius*=1.1;sph.makeSafe();sph.radius=THREE.MathUtils.clamp(sph.radius,controls.minDistance,controls.maxDistance);camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph));controls.update();render();});
@@ -60,11 +69,11 @@ async function init(){
       if(displayed)scene.remove(displayed);
       scene.add(model);displayed=model;render();
       status.textContent='Rotate, pan or zoom. Your view is preserved when changing profiles.';
-    }catch(e){if(seq===request)status.textContent='Unable to load the selected model. The STEP download is still available.';}
+    }catch(e){if(seq===request){staticToggle.checked=true;showMode();status.textContent='Unable to load the selected model. Static preview and STEP download are available.';}}
   }
   select.addEventListener('change',switchProfile);
-  resize();await switchProfile();
+  viewerReady=true;staticToggle.disabled=false;showMode();resize();await switchProfile();
   // Cache alternatives after the first model is visible, while keeping it interactive.
   for(const name of allowed){if(name!==select.value){try{await getModel(name);}catch{}}}
 }
-init().catch(()=>{status.textContent='The 3D viewer could not start. Select a profile and download its original STEP assembly.';reset.disabled=true;});
+init().catch(()=>{status.textContent='The 3D viewer could not start. Select a profile and download its original STEP assembly.';viewerReady=false;showMode();reset.disabled=true;});

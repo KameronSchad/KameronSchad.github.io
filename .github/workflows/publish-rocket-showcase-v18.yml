@@ -1,0 +1,78 @@
+name: Publish approved rocket showcase V18
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-rocket-showcase-v18.yml'
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: rocket-showcase-v18
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble exact approved MP4 and verify
+        run: |
+          set -euo pipefail
+          if [ ! -d .transfer/rocket-v18 ]; then
+            test -f assets/rocket-cfd-build-v18.mp4
+          else
+            cat .transfer/rocket-v18/part-* > assets/rocket-cfd-build-v18.mp4
+          fi
+          echo 'f8018a89f7746261c2d8ab8c2e233e965aedadf82a2324acf6c0820d44ee3459  assets/rocket-cfd-build-v18.mp4' | sha256sum -c -
+          command -v ffprobe >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+          python - <<'PY'
+          import json, subprocess
+          from fractions import Fraction
+          def probe(path):
+              return json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=codec_name,width,height,nb_frames,r_frame_rate:format=duration','-of','json',path]))
+          for name in ['claw-motion-v4','helmet-motion-v4','rocket-cfd-build-v18']:
+              p=probe('assets/'+name+'.mp4')
+              v=p['streams'][0]
+              assert Fraction(v['width'],v['height'])==Fraction(4,3),p
+              print(name,p)
+              if name.endswith('v18'):
+                  assert (v['codec_name'],v['width'],v['height'],v['r_frame_rate'],int(v['nb_frames']))==('h264',2880,2160,'30/1',540),p
+                  assert abs(float(p['format']['duration'])-18)<0.01,p
+          PY
+          ffmpeg -v error -xerror -i assets/rocket-cfd-build-v18.mp4 -f null -
+          ffmpeg -v error -y -ss 7.2 -i assets/rocket-cfd-build-v18.mp4 -frames:v 1 -vf scale=1440:1080 -c:v libwebp -quality 90 assets/rocket-cfd-build-v18-poster.webp
+      - name: Publish approved film and homepage together
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" || { echo 'Main changed during validation; rerun to avoid overwriting edits.'; exit 1; }
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('index.html')
+          s=p.read_text()
+          old='assets/rocket-cfd-build-v16.mp4'
+          new='assets/rocket-cfd-build-v18.mp4'
+          assert old in s or new in s, 'Unexpected homepage rocket version'
+          s=s.replace(old,new).replace('assets/rocket-cfd-build-v16-poster.webp','assets/rocket-cfd-build-v18-poster.webp')
+          s=s.replace('Progressive CAD line drawing and unified surface reveal, horizontal rotation, and solved 120 mph CFD comparison of biconic, hemisphere and blunt nose cones with upstream-seeded three-dimensional velocity tracers slowed for display','Progressive CAD line drawing, lit solid reveal and rotation, followed by solved 120 mph surface pressure, vorticity and velocity-driven tracers for three nose profiles; morphs are visual transitions')
+          s=s.replace('CAD / CFD PRESSURE FIELD','CAD / CFD FLOW FIELD')
+          s=s.replace('Original STEP projection · solved static pressure and 3D velocity tracers','Original STEP geometry · solved pressure, vorticity and velocity-driven tracers')
+          p.write_text(s)
+          PY
+          if [ -d .transfer/rocket-v18 ]; then git rm -r .transfer/rocket-v18; fi
+          git add index.html assets/rocket-cfd-build-v18.mp4 assets/rocket-cfd-build-v18-poster.webp
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish approved 18-second rocket CFD V18 on homepage"
+            git push origin main
+          fi
+      - name: Request GitHub Pages rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"; then
+            echo "::warning::V18 is committed; check GitHub Pages deployment."
+          fi

@@ -1,0 +1,29 @@
+name: Extract rocket CFD still
+on:
+  push:
+    paths:
+      - '.github/workflows/extract-rocket-still.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: |
+          ffmpeg -y -v error -ss 8.5 -i assets/rocket-cfd-build-v18.mp4 -frames:v 1 -c:v libwebp -quality 90 assets/rocket-biconic-cfd.webp
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('projects/nose-cone-drag.html')
+          s=p.read_text()
+          start=s.index('<figure class="media-figure">',s.index('id="cfd-workflow"'))
+          end=s.index('</figure>',start)+len('</figure>')
+          s=s[:start]+'''<figure class="media-figure"><a class="image-link" href="../assets/rocket-biconic-cfd.webp" data-lightbox data-caption="Biconic nose at 120 mph: solved CFD surface pressure, vorticity and velocity-driven tracers"><img src="../assets/rocket-biconic-cfd.webp" width="2880" height="2160" alt="Biconic rocket at 120 mph with surface pressure, wake vorticity and velocity-driven tracers, including numerical color legends" loading="lazy" decoding="async"></a><figcaption>Biconic nose · 120 mph · solved surface pressure, vorticity and velocity-driven tracers. <a href="../index.html#engineering-showcase">View the animation on the homepage ↗</a></figcaption></figure>'''+s[end:]
+          p.write_text(s)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/rocket-biconic-cfd.webp projects/nose-cone-drag.html
+          git diff --cached --quiet || (git commit -m "Publish biconic CFD still on rocket project page" && git push)

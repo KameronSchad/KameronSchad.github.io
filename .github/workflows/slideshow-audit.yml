@@ -1,0 +1,67 @@
+name: Slideshow diagnostic audit
+on:
+  push:
+    branches: [audit/recruiter-readiness]
+    paths: [.github/workflows/slideshow-audit.yml]
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install playwright
+      - run: |
+          python -m http.server 8000 >/tmp/http.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import shutil, traceback
+          failures=[]
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),args=['--autoplay-policy=no-user-gesture-required'])
+              for base in ['http://127.0.0.1:8000/','https://kameronschad.github.io/']:
+                  page=browser.new_page(viewport={'width':1440,'height':900})
+                  page.on('pageerror',lambda e: print('PAGEERROR',e,flush=True))
+                  def state():
+                      return page.evaluate("""() => {const r=document.querySelector('#engineering-showcase');const v=r.querySelector('article.is-active video');return {index:[...r.querySelectorAll('[data-showcase-select]')].findIndex(b=>b.getAttribute('aria-pressed')==='true'),time:v.currentTime,duration:v.duration,paused:v.paused,ended:v.ended,hover:v.matches(':hover'),activeFocus:document.activeElement?.outerHTML.slice(0,250),toggle:r.querySelector('[data-showcase-toggle]').textContent,visible:r.getBoundingClientRect().toJSON()}}""")
+                  def check(name,fn):
+                      try:
+                          fn()
+                          print('PASS',base,name,state(),flush=True)
+                      except Exception as e:
+                          failures.append(base+' '+name)
+                          print('FAIL',base,name,repr(e),state(),flush=True)
+                  page.goto(base+'index.html',wait_until='domcontentloaded')
+                  root=page.locator('#engineering-showcase')
+                  root.scroll_into_view_if_needed()
+                  page.locator('[data-showcase-select="1"]').click()
+                  v=root.locator('article.is-active video')
+                  def start():
+                      page.wait_for_function("document.querySelector('#engineering-showcase article.is-active video').readyState>=2 && !document.querySelector('#engineering-showcase article.is-active video').paused",timeout=20000)
+                      assert page.locator('[data-showcase-select="1"]').get_attribute('aria-pressed')=='true'
+                  check('select rocket and play',start)
+                  def hold():
+                      v.hover()
+                      v.evaluate('(v)=>{v.currentTime=v.duration-0.2}')
+                      page.wait_for_function("document.querySelector('#engineering-showcase article.is-active video').ended",timeout=15000)
+                      page.wait_for_timeout(1200)
+                      assert page.locator('[data-showcase-select="1"]').get_attribute('aria-pressed')=='true', 'slide advanced while mouse was on video'
+                  check('hover holds after actual ended event',hold)
+                  def advance():
+                      root.locator('article.is-active .reveal-copy h2').hover()
+                      page.wait_for_function("document.querySelector('[data-showcase-select=\"2\"]').getAttribute('aria-pressed')==='true'",timeout=8000)
+                  check('off-video text hover advances',advance)
+                  def controls():
+                      page.locator('[data-showcase-toggle]').click()
+                      assert page.locator('[data-showcase-toggle]').get_attribute('aria-pressed')=='true'
+                      page.locator('[data-showcase-prev]').click()
+                      assert page.locator('[data-showcase-select="1"]').get_attribute('aria-pressed')=='true'
+                      page.locator('[data-showcase-next]').click()
+                      assert page.locator('[data-showcase-select="2"]').get_attribute('aria-pressed')=='true'
+                  check('pause previous next controls',controls)
+                  page.close()
+              browser.close()
+          print('DIAGNOSTIC_FAILURE_COUNT',len(failures),flush=True)
+          if failures: raise SystemExit(1)
+          PY

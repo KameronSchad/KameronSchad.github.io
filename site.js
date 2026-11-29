@@ -1,6 +1,6 @@
 /* Progressive enhancement: project filters, ordering, section navigation, image lightbox and mobile nav. */
 (() => {
-  const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduceMotion=document.documentElement.dataset.motion==='reduce'||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile=document.querySelector('[data-menu-toggle]');
   const nav=document.getElementById('main-navigation');
   if(mobile&&nav){

@@ -1,0 +1,88 @@
+name: Recruiter cleanup
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/recruiter-cleanup.yml]
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m pip install pikepdf pillow playwright
+          python -m playwright install chromium
+      - name: Sanitize document properties without altering content
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import pikepdf, zipfile, xml.etree.ElementTree as ET, os
+          for p in Path('assets').rglob('*.pdf'):
+              with pikepdf.open(p) as pdf:
+                  pdf.docinfo.clear()
+                  if '/Metadata' in pdf.Root: del pdf.Root['/Metadata']
+                  for obj in pdf.objects:
+                      if isinstance(obj,pikepdf.Dictionary) or isinstance(obj,pikepdf.Stream):
+                          if '/Metadata' in obj: del obj['/Metadata']
+                  tmp=p.with_suffix('.tmp.pdf')
+                  pdf.save(tmp)
+              with pikepdf.open(tmp) as q:
+                  assert not q.docinfo and '/Metadata' not in q.Root
+              os.replace(tmp,p)
+              print('Cleaned',p)
+          for ext in ('*.docx','*.xlsx'):
+              for p in Path('assets').rglob(ext):
+                  tmp=p.with_suffix('.tmp')
+                  with zipfile.ZipFile(p) as a,zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED) as b:
+                      for name in a.namelist():
+                          data=a.read(name)
+                          if name.startswith('docProps/') and name.endswith('.xml'):
+                              root=ET.fromstring(data)
+                              for child in list(root): root.remove(child)
+                              data=ET.tostring(root,encoding='utf-8',xml_declaration=True)
+                          b.writestr(name,data)
+                  with zipfile.ZipFile(tmp) as q: assert q.testzip() is None
+                  os.replace(tmp,p)
+                  print('Cleaned',p)
+          PY
+      - name: Capture original model renders
+        run: |
+          python -m http.server 8000 >/tmp/http.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from PIL import Image
+          import io
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(args=['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+              page=browser.new_page(viewport={'width':1440,'height':1000},device_scale_factor=2)
+              page.goto('http://localhost:8000/projects/nose-cone-drag.html')
+              page.wait_for_function("document.querySelector('#rocket-model-status').textContent.startsWith('Rotate')",timeout=45000)
+              for name in ['blunt','hemisphere','biconic','conic','bowed','elliptical','parabolic','ogive']:
+                  page.select_option('#rocket-profile',name)
+                  page.wait_for_function("document.querySelector('#rocket-model-status').textContent.startsWith('Rotate')",timeout=30000)
+                  page.locator('#rocket-reset').click()
+                  page.wait_for_timeout(250)
+                  data=page.locator('#rocket-model').screenshot()
+                  im=Image.open(io.BytesIO(data)).convert('RGB')
+                  im.thumbnail((1600,1200))
+                  im.save('assets/rocket-static-'+name+'.webp',quality=90)
+              browser.close()
+          PY
+      - name: Remove superseded video files
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          active={'claw-motion-v4.mp4','helmet-motion-v4.mp4','rocket-cfd-build-v18.mp4'}
+          html=' '.join(p.read_text() for p in Path('.').rglob('*.html'))
+          for p in Path('assets').glob('*.mp4'):
+              if p.name not in active and p.name not in html:
+                  print('Removing',p)
+                  p.unlink()
+          PY
+      - name: Commit verified output
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets
+          git diff --cached --quiet || (git commit -m "Sanitize document metadata and publish static CAD previews; remove unused videos" && git push)

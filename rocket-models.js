@@ -8,10 +8,11 @@ const status = document.getElementById('rocket-model-status');
 const staticToggle=document.getElementById('rocket-static-toggle');
 const staticPreview=document.getElementById('rocket-static-preview');
 const staticImage=document.getElementById('rocket-static-image');
-let viewerReady=false, viewerResize=()=>{};
+let viewerReady=false, viewerResize=()=>{}, viewerStarting=false;
+const touchFirst=matchMedia("(max-width:760px), (pointer:coarse)").matches || navigator.connection?.saveData === true;
 function updateStatic(){staticImage.src='../assets/rocket-static-'+select.value+'.webp';staticImage.alt='Static CAD view of '+select.value+' rocket assembly';}
 function showMode(){const useStatic=!viewerReady||staticToggle.checked;viewport.hidden=useStatic;staticPreview.hidden=!useStatic;viewport.style.display=useStatic?'none':'';staticPreview.style.display=useStatic?'':'none';reset.disabled=useStatic;if(!useStatic)requestAnimationFrame(viewerResize);}
-staticToggle.addEventListener('change',showMode);
+staticToggle.addEventListener('change',()=>{if(!staticToggle.checked&&!viewerReady){startViewer();}else showMode();});
 select.addEventListener('change',updateStatic);
 updateStatic();showMode();
 const modelDir = new URL('../assets/models/rocket/', location.href);
@@ -73,7 +74,17 @@ async function init(){
   }
   select.addEventListener('change',switchProfile);
   viewerReady=true;staticToggle.disabled=false;showMode();resize();await switchProfile();
-  // Cache alternatives after the first model is visible, while keeping it interactive.
-  for(const name of allowed){if(name!==select.value){try{await getModel(name);}catch{}}}
+  // Cache models on demand only; avoid downloading seven unused assemblies.
 }
-init().catch(()=>{status.textContent='The 3D viewer could not start. Select a profile and download its original STEP assembly.';viewerReady=false;showMode();reset.disabled=true;});
+function startViewer(){
+  if(viewerReady||viewerStarting)return;
+  viewerStarting=true;staticToggle.disabled=true;
+  status.textContent='Loading interactive CAD viewer…';
+  init().catch(()=>{
+    status.textContent='The 3D viewer could not start. Static preview and STEP download remain available.';
+    viewerReady=false;staticToggle.checked=true;showMode();reset.disabled=true;
+  }).finally(()=>{viewerStarting=false;staticToggle.disabled= !viewerReady;});
+}
+if(touchFirst){staticToggle.checked=true;staticToggle.disabled=false;status.textContent='Static preview. Turn off Static preview to load interactive CAD.';showMode();}
+else{staticToggle.checked=false;startViewer();}
+

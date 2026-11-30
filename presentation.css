@@ -172,3 +172,58 @@ body{background:radial-gradient(ellipse at 85% -8%,#20374688 0,transparent 34rem
 #engineering-showcase{padding-block:clamp(30px,4vw,58px)}
 @media(max-width:760px){.portfolio-hero{grid-template-columns:1fr;gap:18px;padding-block:30px}.portfolio-hero h1{font-size:clamp(2.65rem,9vw,4.3rem)}.portfolio-hero .profile-visual{max-width:180px;justify-self:start;margin:0 8px 10px 0}.portfolio-hero .profile-frame img{aspect-ratio:4/3;object-position:center 28%}.portfolio-hero .profile-frame figcaption{display:none}.portfolio-hero .hero-credentials{font-size:.86rem}.case-quick-links{gap:6px 14px}}
 @media(max-width:360px){.portfolio-hero h1{font-size:2.4rem}.portfolio-hero .profile-visual{max-width:145px}.document-actions>.btn{font-size:.76rem}}
+
+/* Final mobile and touch-accessibility pass. Desktop hero stays unchanged. */
+.cad-touch-note{display:none;color:var(--muted);font-size:.82rem;line-height:1.5;margin:0 0 12px}
+@media(max-width:1000px){
+  .menu-toggle{width:44px;height:44px;flex:none}
+  .main-nav.is-open{max-height:calc(100vh - 70px);max-height:calc(100dvh - 70px);overflow-y:auto;overscroll-behavior:contain}
+  .main-nav a{min-height:44px;display:flex;align-items:center}
+  .main-nav a.nav-resume{justify-content:center}
+}
+@media(max-width:760px){
+  .portfolio-hero{grid-template-columns:minmax(0,1fr) clamp(88px,29vw,130px);grid-template-areas:"kicker kicker" "name portrait" "subtitle portrait" "credentials credentials" "lead lead" "interest interest" "actions actions";gap:0 14px;align-items:start;padding:24px 0 26px}
+  .portfolio-hero .hero-copy{display:contents}
+  .portfolio-hero .hero-kicker{grid-area:kicker;margin:0 0 14px;font-size:.73rem;line-height:1.55}
+  .portfolio-hero h1{grid-area:name;font-size:clamp(2.1rem,7.5vw,3.5rem);margin:0 0 7px;line-height:1.04;overflow-wrap:normal}
+  .portfolio-hero h2{grid-area:subtitle;font-size:clamp(.92rem,3.6vw,1.25rem);line-height:1.35;margin:0 0 12px;align-self:start}
+  .portfolio-hero .profile-visual{grid-area:portrait;max-width:none;width:100%;justify-self:stretch;align-self:start;margin:0 0 12px}
+  .portfolio-hero .profile-frame{border-radius:12px;box-shadow:none}
+  .portfolio-hero .profile-frame img{aspect-ratio:4/5;object-position:center 42%}
+  .portfolio-hero .profile-outline{inset:6px -5px -5px 6px;border-radius:14px}
+  .portfolio-hero .hero-credentials{grid-area:credentials;font-size:.84rem;line-height:1.5;margin:0 0 12px}
+  .portfolio-hero .hero-lead{grid-area:lead;font-size:.95rem;line-height:1.55;margin:0 0 7px}
+  .portfolio-hero .hero-sub{grid-area:interest;font-size:.86rem;line-height:1.55;margin:0 0 15px}
+  .portfolio-hero .hero-actions{grid-area:actions;display:grid;grid-template-columns:1fr;gap:8px}
+  .portfolio-hero .hero-actions>.btn{justify-content:center}
+  .portfolio-hero .document-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+  .portfolio-hero .document-actions>.btn{justify-content:center;min-width:0;padding-inline:8px}
+  .portfolio-hero .btn,.case-quick-links a,.showcase-controls button,.claw-film figcaption button,.rocket-model-controls .btn,.rocket-model-controls select,.model-poster,.filter-row button{min-height:44px;box-sizing:border-box}
+  .case-quick-links{gap:0 14px}
+  .showcase-slide.reveal-layout{display:flex;flex-direction:column;align-items:stretch;gap:0}
+  .showcase-slide .reveal-copy{display:contents}
+  .showcase-slide .reveal-copy>.eyebrow{order:0;margin:0 0 8px}
+  .showcase-slide .reveal-copy>h2{order:1;margin:0 0 14px;font-size:clamp(1.65rem,6.2vw,2.6rem)}
+  .showcase-slide .claw-film{order:2;margin:0 0 14px}
+  .showcase-slide .reveal-copy>p:not(.eyebrow){order:3;font-size:.9rem;line-height:1.55;margin:0 0 9px}
+  .showcase-slide .film-evidence{order:4;margin:6px 0 13px}
+  .showcase-slide .reveal-copy>a{order:5;align-self:flex-start;min-height:44px;display:inline-flex;align-items:center}
+  .showcase-controls{margin-top:14px;padding:10px 0 0}
+  .showcase-transport button[data-showcase-prev],.showcase-transport button[data-showcase-next]{min-width:44px}
+  .showcase-heading{margin-bottom:16px}
+  .showcase-heading>span{font-size:.61rem;text-align:right}
+  .film-evidence span{min-width:0}
+  #engineering-showcase{padding-block:24px 28px}
+  main section[id],#experience,#skills{scroll-margin-top:130px}
+  .case-toc-inner a{min-height:44px;display:flex;align-items:center}
+  .rocket-model-controls{gap:8px}
+  .rocket-model-controls select{max-width:100%;font-size:16px}
+}
+@media(max-width:360px){
+  .portfolio-hero{grid-template-columns:minmax(0,1fr) 88px;column-gap:10px}
+  .portfolio-hero h1{font-size:2.05rem}
+  .portfolio-hero .hero-credentials{font-size:.78rem}
+  .showcase-heading>span{font-size:.57rem}
+}
+@media(max-width:760px),(pointer:coarse){.cad-touch-note{display:block}}
+@media(prefers-reduced-motion:reduce){.showcase-slide.is-active{animation:none}}

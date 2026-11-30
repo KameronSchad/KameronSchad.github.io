@@ -2,7 +2,7 @@
 (()=>{const root=document.getElementById('engineering-showcase');if(!root)return;
 const slides=[...root.querySelectorAll('[data-showcase-slide]')],tabs=[...root.querySelectorAll('[data-showcase-select]')],videos=slides.map(s=>s.querySelector('video')),toggle=root.querySelector('[data-showcase-toggle]'),reduced=document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hoverCapable=matchMedia('(hover:hover) and (pointer:fine)').matches;
-let index=0,auto=!reduced,visible=false,hover=false,focused=false,timer=0,epoch=0,manual=false,failed=false;
+let index=0,auto=!reduced&&navigator.connection?.saveData!==true,visible=false,hover=false,focused=false,timer=0,epoch=0,manual=false,failed=false;
 const current=()=>videos[index],clear=()=>{clearTimeout(timer);timer=0;};
 function updateToggle(){toggle.textContent=auto?'Pause slideshow':'Play slideshow';toggle.setAttribute('aria-pressed',String(!auto));}
 function canPlay(){return visible&&!document.hidden&&(auto||manual);}

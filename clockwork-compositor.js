@@ -79,8 +79,8 @@ export function createClockworkCompositor(){
   const el=make('img','clockwork-gear'+(g.large?' clockwork-gear-large':''));el.alt='';el.decoding='async';el.draggable=false;el.style.left=px(g.x);el.style.top=px(g.y);
   const wrap=make('div','clockwork-gear-anchor');wrap.style.left=px(g.x);wrap.style.top=px(g.y);if(g.large)wrap.classList.add('clockwork-gear-anchor-large');
   el.style.left='0';el.style.top='0';wrap.append(el);tile.node.append(wrap);
-  const free=acquire(spriteKey(g,tile.layer),{type:'sprite',spec:{n:g.n,material:g.material,style:g.style,layer:tile.layer,large:!!g.large}},priority+.1,data=>{
-   if(!tile.alive)return;const size=data.side*g.scale;wrap.style.width=px(size);wrap.style.height=px(size);wrap.style.marginLeft=px(-size/2);wrap.style.marginTop=px(-size/2);el.src=data.url;
+  tile.waiting++;const free=acquire(spriteKey(g,tile.layer),{type:'sprite',spec:{n:g.n,material:g.material,style:g.style,layer:tile.layer,large:!!g.large}},priority+.1,data=>{
+   if(!tile.alive)return;tile.waiting=Math.max(0,tile.waiting-1);const size=data.side*g.scale;wrap.style.width=px(size);wrap.style.height=px(size);wrap.style.marginLeft=px(-size/2);wrap.style.marginTop=px(-size/2);el.src=data.url;decodeAsset(el,tile);
    if(!tile.animations.some(a=>a.el===el)){const animation=rotateGear(el,g);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:g,animation});}
   });
   tile.releases.push(free);
@@ -110,18 +110,20 @@ export function createClockworkCompositor(){
   if(activeMotion()&&e.animate){const frames=Array.from({length:33},(_,i)=>{const a=i*TAU/32*Math.sign(g.speed);return {transform:'translate3d('+px(Math.cos(a)*g.throw)+','+px(Math.sin(a)*g.throw)+',0)'};});const anim=e.animate(frames,{duration:period,iterations:Infinity,easing:'linear'});anim.startTime=epoch;if(tile.active===false)anim.pause();tile.extraAnimations.push(anim);}
   else e.style.transform='translateX('+px(g.throw)+')';
  }
+ function decodeAsset(img,tile){tile.decoding++;const finish=()=>{tile.decoding=Math.max(0,tile.decoding-1);};if(img.decode)img.decode().then(finish,finish);else if(img.complete)finish();else{img.addEventListener('load',finish,{once:true});img.addEventListener('error',finish,{once:true});}}
  function mountTile(plane,index,priority){
   if(plane.tiles.has(index))return;
-  const node=make('div','clockwork-tile'),tile={node,layer:plane.layer,alive:true,releases:[],animations:[],extraAnimations:[]};node.style.top=px(index*SPAN);node.style.height=px(SPAN);node.style.width=px(width);plane.el.append(node);plane.tiles.set(index,tile);
+  const node=make('div','clockwork-tile'),tile={node,layer:plane.layer,alive:true,loaded:false,waiting:0,decoding:0,releases:[],animations:[],extraAnimations:[]};node.style.top=px(index*SPAN);node.style.height=px(SPAN);node.style.width=px(width);plane.el.append(node);plane.tiles.set(index,tile);
   const free=acquire(tileKey(plane.layer,index),{type:'tile',w:width,layer:plane.layer,index},priority,data=>{
    if(!tile.alive)return;
    const pipes=make('img','clockwork-pipe-tile');pipes.alt='';pipes.draggable=false;pipes.decoding='async';pipes.src=data.url;
-   node.append(pipes);
+   node.append(pipes);decodeAsset(pipes,tile);
    for(const g of data.gears||[]){const radius=(g.n*4.6/2+24)*g.scale;if(g.x+radius>=0&&g.x-radius<=width)addGear(tile,g,priority);}
    for(const g of data.chains||[]){if(Math.min(g.x-g.r1,g.x2-g.r2)<=plane.view.item.left+plane.view.item.width&&Math.max(g.x+g.r1,g.x2+g.r2)>=plane.view.item.left)addChain(tile,g);}
    for(const g of data.linkages||[]){if(g.x-g.throw<=plane.view.item.left+plane.view.item.width&&g.x+g.len+g.throw>=plane.view.item.left)addLinkage(tile,g);}
    for(const lamp of data.lamps||[]){if(lamp.x+85<plane.view.item.left||lamp.x-85>plane.view.item.left+plane.view.item.width)continue;const e=make('i','clockwork-lamp-halo');e.style.left=px(lamp.x);e.style.top=px(lamp.y);e.style.animationDelay=(-lamp.phase)+'s';node.append(e);}
    for(const steam of data.steam||[]){if(steam.x+75<plane.view.item.left||steam.x-75>plane.view.item.left+plane.view.item.width)continue;for(let k=0;k<3;k++){const e=make('i','clockwork-steam');e.style.left=px(steam.x);e.style.top=px(steam.y);e.style.animationDelay=(-steam.phase-k*1.7)+'s';node.append(e);}}
+   tile.loaded=true;
   });tile.releases.push(free);
  }
  function unmount(plane,index){const t=plane.tiles.get(index);if(!t)return;t.alive=false;for(const a of t.animations)a.animation?.cancel();for(const a of t.extraAnimations)a.cancel();t.releases.forEach(f=>f());t.node.remove();plane.tiles.delete(index);}
@@ -147,7 +149,7 @@ export function createClockworkCompositor(){
   // All gears and their animations are instantiated once, regardless of
   // how many adjacent openings show the same machinery.
   maxScroll=Math.max(0,document.documentElement.scrollHeight-h);
-  if(!items.length){for(const v of views.values())clearView(v);views.clear();trim();return;}
+  if(!items.length&&!warmItems.length){for(const v of views.values())clearView(v);views.clear();trim();return;}
   const bounds={left:0,top:0,width:w,height:maxScroll+h};
   const v=views.get('world')||newView(bounds);v.item=bounds;
   v.root.classList.toggle('clockwork-daylight',light);v.root.classList.toggle('clockwork-reduced',!motion);
@@ -158,7 +160,7 @@ export function createClockworkCompositor(){
    return 'M'+(l+k)+' '+t+' H'+(r-k)+' Q'+r+' '+t+' '+r+' '+(t+k)+' V'+(b-k)+' Q'+r+' '+b+' '+(r-k)+' '+b+' H'+(l+k)+' Q'+l+' '+b+' '+l+' '+(b-k)+' V'+(t+k)+' Q'+l+' '+t+' '+(l+k)+' '+t+' Z';
   }).join(' ');
   if(v.mask!==mask){v.mask=mask;v.root.style.clipPath=mask?'path("'+mask+'")':'inset(100%)';}
-  const nearby=items.filter(i=>i.top+i.height>=sy-h*.45&&i.top<=sy+h*1.45);
+  const nearby=[...items,...warmItems].filter(i=>i.top+i.height>=sy-h*.45&&i.top<=sy+h*1.45);
   for(const p of v.planes){
    p.el.style.left='0px';p.el.style.top='0px';p.el.style.width=px(width);
    p.el.classList.toggle('clockwork-native-scroll',nativeScroll);
@@ -173,7 +175,7 @@ export function createClockworkCompositor(){
    // Offscreen tiles may be cached but do not need moving compositor layers.
    for(const [i,t] of p.tiles){
     const top=i*SPAN+offset-sy,bottom=top+SPAN;
-    const active=p.layer===-2?bottom>=-1500&&top<=h+1500:bottom>=-240&&top<=h+240;
+    const active=items.length>0&&(p.layer===-2?bottom>=-1500&&top<=h+1500:bottom>=-240&&top<=h+240);
     if(t.active===active)continue;t.active=active;t.node.classList.toggle('clockwork-tile-idle',!active);
     for(const a of t.animations){if(!a.animation)continue;if(active){a.animation.play();a.animation.startTime=epoch;}else a.animation.pause();}
     for(const a of t.extraAnimations){if(active){a.play();a.startTime=epoch;}else a.pause();}
@@ -181,14 +183,17 @@ export function createClockworkCompositor(){
   }
   updateTransforms();trim();
  }
- let items=[],scheduled=false;
- function schedule(){if(scheduled||disposed||!items.length)return;scheduled=true;workTimer=setTimeout(()=>{scheduled=false;layout(items);},100);}
- function scroll(){if(!items.length)return;lastScroll=performance.now();if(!nativeScroll)updateTransforms();schedule();}
+ let items=[],warmItems=[],scheduled=false;
+ function schedule(){if(scheduled||disposed||(!items.length&&!warmItems.length))return;scheduled=true;workTimer=setTimeout(()=>{scheduled=false;layout(items);},100);}
+ function scroll(){if(!items.length&&!warmItems.length)return;lastScroll=performance.now();if(!nativeScroll)updateTransforms();schedule();}
  function resize(){layout(items,true);}
  const observer=new MutationObserver(()=>layout(items,true));observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-motion']});
  window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('resize',resize,{passive:true});
  const media=matchMedia('(prefers-reduced-motion: reduce)');media.addEventListener('change',resize);
- function sync(next){items=next;layout(items,true);}
+ function sync(next,warm=[]){items=next;warmItems=warm;layout(items,true);}
  function destroy(){disposed=true;clearTimeout(workTimer);observer.disconnect();media.removeEventListener('change',resize);window.removeEventListener('scroll',scroll);window.removeEventListener('resize',resize);resetAssets();views.clear();}
- return {sync,destroy};
+ // A bounded readiness check for the first exposed viewport section.
+ function prepared(rect){const v=views.get('world');if(!v||!rect||failed)return false;const sy=scrollY,h=innerHeight,top=Math.max(rect.top,sy),bottom=Math.min(rect.top+rect.height,sy+h);if(bottom<=top)return true;
+  for(const p of v.planes){const offset=(1-p.speed)*sy,reach=p.layer===-2?2:1,lo=Math.floor((top-offset)/SPAN)-reach,hi=Math.floor((bottom-offset)/SPAN)+reach;for(let i=lo;i<=hi;i++){const t=p.tiles.get(i);if(!t||!t.loaded||t.waiting||t.decoding)return false;}}return true;}
+ return {sync,destroy,prepared};
 }

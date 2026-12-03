@@ -1,10 +1,10 @@
-import {beltRoute,mountMechanism} from './clockwork-mechanisms.js?v=4';
+import {beltRoute,mountMechanism} from './clockwork-mechanisms.js?v=5';
 
 /* Continuous virtual clockwork world. Baked 3D assets, CSS compositing only
    during scrolling. All apertures use the same document-space tile registry. */
 const SPAN=900,TAU=Math.PI*2;
 const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.075},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
-const WORLD_URL=new URL('./clockwork-interior.js?v=23',import.meta.url).href;
+const WORLD_URL=new URL('./clockwork-interior.js?v=24',import.meta.url).href;
 const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style+':'+(g.large?'large':'normal');
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};

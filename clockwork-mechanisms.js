@@ -262,14 +262,19 @@ function cylinder(svg,paint,spec){
  path(bed,'M30 96H53L69 127H18Z',paint.iron,'#3b3027',1.8);
  path(bed,'M100 123L118 85L132 123Z',paint.iron,'#352a22',1.8);
  for(const x of [23,69,120,224,254])bolt(bed,x,123,3.4);
- // Equal sprockets carry crankshaft speed to a step-up pair on the pump bracket.
- const driverTeeth=54,pinionTeeth=18,gearModule=.72,ratio=driverTeeth/pinionTeeth;
- const pumpX=36,driveY=27,driverX=pumpX+(driverTeeth+pinionTeeth)*gearModule/2;
- const sprockets=[{x:239,y:73,r:10,side:1},{x:driverX,y:driveY,r:10,side:1}];
+ // Two 4:1 meshes share a compound shaft. The rear pinion and front wheel
+ // turn together, giving the output cam sixteen turns per crank revolution.
+ const driverTeeth=72,pinionTeeth=18,ratio=driverTeeth/pinionTeeth;
+ const rearModule=.70,frontModule=.60,pumpX=36,driveY=27,driverY=29;
+ const compoundX=pumpX+(driverTeeth+pinionTeeth)*frontModule/2;
+ const rearCenters=(driverTeeth+pinionTeeth)*rearModule/2;
+ const driverX=compoundX+Math.sqrt(rearCenters**2-(driverY-driveY)**2);
+ const sprockets=[{x:239,y:73,r:10,side:1},{x:driverX,y:driverY,r:10,side:1}];
  const {d,length}=beltRoute(sprockets);
- path(bed,`M${driverX} ${driveY}L57 55L62 114`,'none','#191613',13);
- path(bed,`M${driverX} ${driveY}L57 55L62 114`,'none',paint.iron,8);
- support(bed,driverX,driveY,11,paint,5);
+ const gearboxMount=`M${driverX} ${driverY}L${compoundX} ${driveY}L57 55L62 114`;
+ path(bed,gearboxMount,'none','#191613',13);
+ path(bed,gearboxMount,'none',paint.iron,8);
+ support(bed,driverX,driverY,11,paint,5);
  for(const {x,y,r} of sprockets)circle(svg,x,y,r,paint.iron);
  path(svg,d,'none','#15110e',6);
  path(svg,d,'none','#493e31',3);
@@ -290,22 +295,33 @@ function cylinder(svg,paint,spec){
  path(svg,pipe,'none','#4e3024',9);
  path(svg,pipe,'none','#70432f',4);
  if(!spec.feed)block(svg,12,96,13,10,paint.brass);
- const camRadius=7,throwRadius=5;
- const followerTop=driveY+camRadius-throwRadius;
+ const camLongRadius=14,camShortRadius=6;
+ const followerTop=driveY+camShortRadius;
  const plunger=draw(svg,'g');
  block(svg,28,47,16,16,paint.iron);
  path(plunger,`M${pumpX} 67V${followerTop+4}`,'none',paint.shaft,6);
- block(plunger,23,followerTop,26,5,paint.iron,'#4a3c31',2);
+ block(plunger,25,followerTop,22,5,paint.iron,'#4a3c31',2);
  block(svg,12,62,48,21,paint.iron,'#443327',3);
  bolt(svg,21,74);bolt(svg,50,74);
- const driver=spur(svg,driverX,driveY,driverTeeth,gearModule,paint);
- const pinion=spur(svg,pumpX,driveY,pinionTeeth,gearModule,paint);
- circle(pinion,pumpX+throwRadius,driveY,camRadius,paint.iron,'#584638',1.2);
+ const steel={...paint,brass:paint.shaft};
+ const driver=spur(svg,driverX,driverY,driverTeeth,rearModule,steel);
+ const compound=rotatePart(draw(svg,'g'),[compoundX,driveY]);
+ spur(compound,compoundX,driveY,pinionTeeth,rearModule,steel);
+ const secondary=spur(compound,compoundX,driveY,driverTeeth,frontModule,paint);
+ // Angle the rear mesh slightly so the two stages read as separate planes.
+ const rearAngle=degrees(Math.atan2(driveY-driverY,compoundX-driverX));
+ const compoundPhase=(1+ratio)*rearAngle+180-180/pinionTeeth-phase*ratio;
+ const compoundPeriod=period/ratio;
+ const compoundSpin=[{transform:turn(compoundPhase)},{transform:turn(compoundPhase-dir*360)}];
+ circle(secondary,compoundX,driveY,5.5,paint.shaft,'#342a20',1.1);
+ bolt(secondary,compoundX,driveY,2.5);
+ const pinion=spur(svg,pumpX,driveY,pinionTeeth,frontModule,steel);
+ draw(pinion,'ellipse',{cx:pumpX,cy:driveY,rx:camLongRadius,ry:camShortRadius,
+  fill:paint.iron,stroke:'#584638','stroke-width':1.2});
  bolt(pinion,pumpX,driveY,2.4);
- // The right-hand driver meets the pinion on the pinion's zero-angle side.
- const meshPhase=(2+ratio)*180-180/pinionTeeth-phase*ratio;
- const camPeriod=period/ratio;
- const camSpin=[{transform:turn(meshPhase)},{transform:turn(meshPhase-dir*360)}];
+ const meshPhase=(2+ratio)*180-180/pinionTeeth-compoundPhase*ratio;
+ const camPeriod=compoundPeriod/ratio;
+ const camSpin=[{transform:turn(meshPhase)},{transform:turn(meshPhase+dir*360)}];
  svg=assembly;
  block(svg,26,111,171,16,paint.iron,'#504438',4);
  path(svg,'M39 78L52 116M171 73L155 116','none',paint.iron,17);
@@ -327,17 +343,22 @@ function cylinder(svg,paint,spec){
  block(oscillating,116,61,10,34,paint.iron,'#44372a',3);
  circle(svg,...pivot,10,paint.iron,'#847056',2);
  bolt(svg,...pivot,4);
- const angles=[],strokes=[],pump=[];
+ const angles=[],strokes=[];
  for(let i=0;i<=48;i++){
   const pose=cylinderPose((phase+dir*i*360/48)*Math.PI/180);
   angles.push({transform:turn(degrees(pose.angle))});
   strokes.push({transform:translate(pivot[0]+pose.length-126)});
-  const camAngle=(meshPhase-dir*i*360/48)*PI/180;
-  pump.push({transform:translate(0,throwRadius*(1+Math.sin(camAngle)))});
  }
+ // The oval cam gives two strokes per turn. Its lowest point stays on the
+ // flat follower, so the visible motion follows the actual cam profile.
+ const pump=Array.from({length:49},(_,i)=>{
+  const angle=(meshPhase+dir*i*180/48)*PI/180;
+  const reach=Math.hypot(camLongRadius*Math.sin(angle),camShortRadius*Math.cos(angle));
+  return {transform:translate(0,reach-camShortRadius)};
+ });
  return [motion(crank,spinning,period),motion(oscillating,angles,period),
-  motion(rod,strokes,period),motion(driver,spinning,period),motion(pinion,camSpin,camPeriod),
-  motion(plunger,pump,camPeriod),chain];
+  motion(rod,strokes,period),motion(driver,spinning,period),motion(compound,compoundSpin,compoundPeriod),motion(pinion,camSpin,camPeriod),
+  motion(plunger,pump,camPeriod/2),chain];
 }
 
 const ESCAPE_TEETH=24,ESCAPE_PITCH=360/ESCAPE_TEETH,ESCAPE_SWING=6.5;

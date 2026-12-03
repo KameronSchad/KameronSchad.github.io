@@ -2,7 +2,7 @@
    during scrolling. All apertures use the same document-space tile registry. */
 const SPAN=900,TAU=Math.PI*2;
 const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.20},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
-const WORLD_URL=new URL('./clockwork-interior.js?v=13',import.meta.url).href;
+const WORLD_URL=new URL('./clockwork-interior.js?v=14',import.meta.url).href;
 const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style+':'+(g.large?'large':'normal');
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
@@ -97,18 +97,26 @@ export function createClockworkCompositor(){
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),pad=12,left=Math.min(g.x-g.r1,g.x2-g.r2)-pad,top=Math.min(g.y-g.r1,g.y2-g.r2)-pad,right=Math.max(g.x+g.r1,g.x2+g.r2)+pad,bottom=Math.max(g.y+g.r1,g.y2+g.r2)+pad;
   svg.setAttribute('class','clockwork-chain');svg.setAttribute('viewBox',[left,top,right-left,bottom-top].join(' '));Object.assign(svg.style,{left:px(left),top:px(top),width:px(right-left),height:px(bottom-top)});
   const d=chainPath(g),path=(color,width)=>{const p=document.createElementNS(ns,'path');p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke',color);p.setAttribute('stroke-width',width);svg.append(p);return p;};
-  path('#100d0b','7');path('#38312b','5');const links=path(tile.layer===1?'#50463a':'#7a614b','4'),pins=path(tile.layer===1?'#6a6152':'#a38c6f','1.4');
+  path('#0c0b0a','7');path('#25221f','5');const links=path(tile.layer===1?'#302b25':'#473b30','4'),pins=path(tile.layer===1?'#40392f':'#60503f','1.4');
   tile.node.append(svg);
   const total=links.getTotalLength(),pitch=total/Math.max(12,Math.round(total/8)),dur=pitch/Math.abs(g.velocity);
   links.setAttribute('stroke-dasharray',(pitch*.68)+' '+(pitch*.32));links.setAttribute('stroke-linecap','round');pins.setAttribute('stroke-dasharray','1 '+(pitch-1));pins.setAttribute('stroke-linecap','round');
-  for(const el of [links,pins]){el.style.setProperty('--chain-pitch',-pitch+'px');el.style.animationDuration=dur+'ms';el.style.animationDelay=(-(document.timeline.currentTime-epoch)%dur)+'ms';el.classList.add('clockwork-chain-motion');}
+  for(const el of [links,pins]){el.style.setProperty('--chain-pitch',(-Math.sign(g.velocity)*pitch)+'px');el.style.animationDuration=dur+'ms';el.style.animationDelay=(-(document.timeline.currentTime-epoch)%dur)+'ms';el.classList.add('clockwork-chain-motion');}
  }
- function addLinkage(tile,g){
-  const e=make('div','clockwork-connecting-rod');Object.assign(e.style,{left:px(g.x),top:px(g.y),width:px(g.len),marginTop:'-5px'});e.append(make('i','rod-pin'),make('i','rod-pin'));tile.node.append(e);
-  const period=TAU/Math.abs(g.speed);e.style.setProperty('--rod-throw',px(g.throw));e.style.animationDuration=period+'ms';e.style.animationDelay=(-(document.timeline.currentTime-epoch)%period)+'ms';
-  // Translation follows the same eccentric phase as the two equal-speed wheels.
-  if(activeMotion()&&e.animate){const frames=Array.from({length:33},(_,i)=>{const a=i*TAU/32*Math.sign(g.speed);return {transform:'translate3d('+px(Math.cos(a)*g.throw)+','+px(Math.sin(a)*g.throw)+',0)'};});const anim=e.animate(frames,{duration:period,iterations:Infinity,easing:'linear'});anim.startTime=epoch;if(tile.active===false)anim.pause();tile.extraAnimations.push(anim);}
-  else e.style.transform='translateX('+px(g.throw)+')';
+ // Short, intermittent showers at actual gear contacts. CSS animations
+ // only; no additional simulation or per-frame canvas drawing.
+ function addSparks(tile,g){
+  const source=make('div','clockwork-spark-source');source.style.left=px(g.x);source.style.top=px(g.y);
+  for(let i=0;i<7;i++){
+   const e=make('i','clockwork-spark'),spread=(i-3)*7;
+   e.style.setProperty('--spark-x',px(g.dir*(12+i*5)+spread));
+   e.style.setProperty('--spark-y',px(45+i*9));
+   e.style.setProperty('--spark-angle',(g.dir*(12+i*8))+'deg');
+   e.style.setProperty('--spark-period',g.period+'s');
+   e.style.animationDelay=(-(g.phase+i*.055))+'s';
+   source.append(e);
+  }
+  tile.node.append(source);
  }
  function decodeAsset(img,tile){tile.decoding++;const finish=()=>{tile.decoding=Math.max(0,tile.decoding-1);};if(img.decode)img.decode().then(finish,finish);else if(img.complete)finish();else{img.addEventListener('load',finish,{once:true});img.addEventListener('error',finish,{once:true});}}
  function mountTile(plane,index,priority){
@@ -120,7 +128,7 @@ export function createClockworkCompositor(){
    node.append(pipes);decodeAsset(pipes,tile);
    for(const g of data.gears||[]){const radius=(g.n*4.6/2+24)*g.scale;if(g.x+radius>=0&&g.x-radius<=width)addGear(tile,g,priority);}
    for(const g of data.chains||[]){if(Math.min(g.x-g.r1,g.x2-g.r2)<=plane.view.item.left+plane.view.item.width&&Math.max(g.x+g.r1,g.x2+g.r2)>=plane.view.item.left)addChain(tile,g);}
-   for(const g of data.linkages||[]){if(g.x-g.throw<=plane.view.item.left+plane.view.item.width&&g.x+g.len+g.throw>=plane.view.item.left)addLinkage(tile,g);}
+   for(const g of data.sparks||[]){if(g.x>=0&&g.x<=width)addSparks(tile,g);}
    for(const lamp of data.lamps||[]){if(lamp.x+85<plane.view.item.left||lamp.x-85>plane.view.item.left+plane.view.item.width)continue;const e=make('i','clockwork-lamp-halo');e.style.left=px(lamp.x);e.style.top=px(lamp.y);e.style.animationDelay=(-lamp.phase)+'s';node.append(e);}
    for(const steam of data.steam||[]){if(steam.x+75<plane.view.item.left||steam.x-75>plane.view.item.left+plane.view.item.width)continue;for(let k=0;k<3;k++){const e=make('i','clockwork-steam');e.style.left=px(steam.x);e.style.top=px(steam.y);e.style.animationDelay=(-steam.phase-k*1.7)+'s';node.append(e);}}
    tile.loaded=true;

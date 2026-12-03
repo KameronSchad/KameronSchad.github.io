@@ -178,6 +178,7 @@ body{font-size:15px;line-height:1.57}
   css.textContent+=".portfolio-fastener>.phillips-corners>.phillips-screw:not(.removed):is(:hover,:focus,:focus-visible,:active){opacity:1!important;cursor:default!important;outline:none!important;box-shadow:none!important;background:none!important;filter:none!important}.portfolio-fastener>.phillips-corners>.phillips-screw svg{filter:none!important}";
   css.textContent+=".phillips-screw{--screw-face:#354650;--screw-rim:#61717a;--screw-slot:#17232b}.phillips-screw:not(.removed){opacity:1!important}.phillips-screw.removed{opacity:0!important}:root[data-theme=\"light\"] .phillips-screw{--screw-face:#aebbc1;--screw-rim:#798a93;--screw-slot:#65747d}";
   css.textContent+="\n/* Opaque control surfaces, including anchor elements styled as cards.\n   Keep ordinary inline links, diagrams and native range tracks untouched. */\n:root body :is(button,select,input[type=\"search\"],input[type=\"text\"],input[type=\"email\"],a.btn,a.nav-resume,.secondary-work>a,.quick-project-grid a,.resource-links>a,.project-pagination>a:not(.pagination-all),.contact-grid>a,.contact-primary,.project-card,.method-card,.timeline-card,.capability,.skill-ribbon-items a,.project-view-switch,.project-view-switch>a,.preference-option,.milestone-preview,.toolbox-tags>span){background-color:var(--panel)!important}\n:root body :is(.secondary-work>a,.quick-project-grid a,.resource-links>a,.contact-grid>a,.contact-primary,.project-pagination>a:not(.pagination-all),.method-card,.project-view-switch>a,.skill-ribbon-items a):hover{background-color:var(--panel2)!important}\n:root body :is(.filter-row button.active,.filter-row button[aria-pressed=\"true\"],.showcase-tabs button[aria-current=\"true\"],.showcase-selectors button[aria-pressed=\"true\"],.project-view-switch a[aria-current=\"page\"],.preference-option:has(input:checked),.chart-profile-picker button[aria-pressed=\"true\"]){background-color:color-mix(in srgb,var(--accent) 14%,var(--panel))!important}\n:root body :is(.gantry-demo-controls button[aria-pressed=\"true\"],.point-actions button[aria-pressed=\"true\"],.point-profile-controls button[aria-pressed=\"true\"],.btn-primary,.portfolio-top.is-visible:hover,.mechanical-restore:hover){background-color:var(--accent)!important;color:var(--bg)}\n:root body .portfolio-top{background-color:var(--panel2)!important}\n:root body .portfolio-top.is-visible:hover{background-color:var(--accent)!important}\n:root body .card-number{background-color:var(--panel)!important}\n";
+  css.textContent+="\n/* Baked clockwork: one shared virtual world behind independently clipped openings. */\n.mechanical-aperture{overflow:hidden!important;background:#211c15;box-shadow:none!important;isolation:isolate}\n.mechanical-aperture::after{content:\"\";position:absolute;inset:0;z-index:9;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 5px 3px #0a0907,inset 0 0 22px 7px #0008,inset 0 0 45px #0004}\n:root[data-theme=\"light\"] .mechanical-aperture{background:#94816b}\n:root[data-theme=\"light\"] .mechanical-aperture::after{box-shadow:inset 0 0 4px 2px #514535bb,inset 0 0 18px 5px #463a2866,inset 0 0 34px #503a2022}\n.clockwork-window{position:absolute;inset:0;overflow:hidden;isolation:isolate;pointer-events:none;background:radial-gradient(ellipse at 45% 35%,#433629,#191510)}\n.clockwork-daylight{background:radial-gradient(ellipse at 45% 35%,#d0c0a4,#89765d)}\n.clockwork-plane{position:absolute;height:1px;overflow:visible;pointer-events:none;will-change:transform;transform:translate3d(0,0,0)}\n.clockwork-plane-0{z-index:0;filter:brightness(.8)}\n.clockwork-plane-1{z-index:1;opacity:.62;filter:brightness(.74)}\n.clockwork-plane-2{z-index:2;opacity:.90;filter:brightness(.90)}\n.clockwork-plane-3{z-index:3}\n.clockwork-daylight .clockwork-plane-0{filter:brightness(.88)}\n.clockwork-daylight .clockwork-plane-1{opacity:.65;filter:brightness(.76)}\n.clockwork-daylight .clockwork-plane-2{opacity:.9;filter:brightness(.94)}\n.clockwork-tile{position:absolute;left:0;overflow:visible}\n.clockwork-window img{display:block!important;max-width:none!important;max-height:none!important;pointer-events:none;user-select:none}\n.clockwork-pipe-tile{position:absolute;inset:0;width:100%;height:100%;z-index:3}\n.clockwork-gear-anchor{position:absolute;z-index:2;pointer-events:none}\n.clockwork-gear-anchor-large{z-index:1;opacity:.84}\n.clockwork-gear{position:absolute;width:100%;height:100%;transform-origin:50% 50%;will-change:transform}\n.clockwork-lamp-halo{position:absolute;z-index:4;width:170px;height:170px;margin:-85px;pointer-events:none;background:radial-gradient(circle,#ffc57528 0,#e49b3c13 34%,transparent 70%);animation:clockwork-glow 7s ease-in-out infinite alternate}\n.clockwork-steam{position:absolute;z-index:5;width:48px;height:48px;margin:-24px;border-radius:50%;background:radial-gradient(circle,#d6d5ca45, #c1c0b51a 40%, transparent 72%);will-change:transform,opacity;animation:clockwork-vapor 5.1s linear infinite}\n.clockwork-daylight .clockwork-steam{background:radial-gradient(circle,#fff9e680,#eee5cf30 45%,transparent 72%)}\n@keyframes clockwork-vapor{0%{transform:translate3d(0,0,0) scale(.38);opacity:0}15%{opacity:.55}75%{opacity:.15}100%{transform:translate3d(21px,-99px,0) scale(2.15);opacity:0}}\n@keyframes clockwork-glow{0%,100%{opacity:.75}40%{opacity:.94}65%{opacity:.81}}\n@keyframes clockwork-parallax{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,var(--clockwork-travel,0px),0)}}\n@supports (animation-timeline:scroll(root block)){.clockwork-native-scroll{animation-name:clockwork-parallax;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(root block);animation-range:0% 100%}}\n.clockwork-reduced :is(.clockwork-steam,.clockwork-lamp-halo){animation:none!important}\n.mechanical-debris{position:fixed;z-index:95;pointer-events:none;will-change:transform,opacity;transform-origin:center;display:block}\n.screw-debris{width:15px;height:21px;margin:-7.5px 0 0 -7.5px;filter:drop-shadow(1px 2px 1px #0006)}\n.screw-debris svg{width:100%;height:100%;display:block}\n.metal-filing{background:linear-gradient(100deg,#43515a,#b9c2c6 48%,#53636e);clip-path:polygon(0 35%,92% 0,100% 50%,20% 100%)}\n";
   document.head.append(css);
   const reduced=()=>document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
   const top=document.createElement('button');top.type='button';top.className='portfolio-top';top.setAttribute('aria-label','Back to top');top.setAttribute('aria-hidden','true');top.tabIndex=-1;top.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V6m-6 6 6-6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';document.body.append(top);
@@ -186,97 +187,61 @@ body{font-size:15px;line-height:1.57}
 
   // Hidden, reversible mechanical cutaway. Compact navigation links stay clean.
   const screwTargets='.project-card,.skill-panel,.case-facts,.figure-note,.about-experience-callout,.experience-feature,.contact-primary,.portfolio-enhanced,.rocket-morph,.method-card,.capability,.timeline-card,.technical-case,.snippet-card,.settings-panel,.claw-film,.outcome-section,.code-archive';
-  const dropped=new Set(),panels=new Map(),particles=[];let scene=null,ctx=null,raf=0,restoreButton=null,lastScene=0;
+
+  const dropped=new Set(),panels=new Map(),particles=new Set(),apertureCache=new Map();let restoreButton=null,chamber=null,chamberLoading=false,chamberFailed=false,debrisId=0;
   const screwIcon='<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8" fill="var(--screw-face)" stroke="var(--screw-rim)" stroke-width="1.15"/><path d="M8.6 5.1h2.8v3.5h3.5v2.8h-3.5v3.5H8.6v-3.5H5.1V8.6h3.5z" fill="var(--screw-slot)" stroke="var(--screw-slot)" stroke-width=".55" stroke-linejoin="round"/></svg>';
-  function requestScene(){if(!raf)raf=requestAnimationFrame(drawScene);}
-  function makeScene(){if(scene)return;scene=document.createElement('canvas');scene.className='mechanical-cutaway';scene.setAttribute('aria-hidden','true');document.body.append(scene);ctx=scene.getContext('2d');restoreButton=document.createElement('button');restoreButton.type='button';restoreButton.className='mechanical-restore';restoreButton.textContent='Reassemble panels ↻';restoreButton.hidden=true;document.body.append(restoreButton);restoreButton.addEventListener('click',restore);requestScene();}
-  function restore(){for(const [el,state] of panels){state.animation?.cancel();el.classList.remove('mechanical-fallen','mechanical-falling');if(state.inertBefore)el.inert=true;else el.inert=false;for(const s of state.screws){s.classList.remove('removed','unscrewing');s.tabIndex=0;s.style.removeProperty('--turn');s.setAttribute('aria-label','Fastener');}state.removed=0;}dropped.clear();for(const item of apertureCache.values())item.shadow.remove();apertureCache.clear();particles.length=0;restoreButton.hidden=true;requestScene();}
 
-
-  // The worker produces overscanned perspective frames. Between completed
-  // frames, a compositor transform keeps the image moving with native scroll.
-  let chamber=null,chamberLoading=false,chamberFailed=false,lastWorld=-10000,lastScroll=-10000,lastScrollAt=0,lastClip='',lastWorldFast=false;
-  const clockworkURL=()=>{const script=document.querySelector('script[src*="site.js"]');return new URL('clockwork-interior.js?v=6',script?script.src:location.href).href;};
-  function installCanvas(cv){cv.className='clockwork-view';cv.setAttribute('aria-hidden','true');Object.assign(cv.style,{position:'fixed',inset:'0 auto auto 0',width:'100vw',height:'100vh',zIndex:'88',pointerEvents:'none',visibility:'hidden',contain:'strict',willChange:'transform'});document.body.append(cv);}
-  function loadFallback(){if(chamberLoading||chamberFailed)return;chamberLoading=true;import(clockworkURL()).then(m=>{const world=m.createClockwork({pixelRatio:devicePixelRatio||1});chamber={kind:'direct',canvas:world.canvas,render:world.render,hasFrame:false};installCanvas(world.canvas);lastClip='';requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork renderer unavailable',e);}).finally(()=>{chamberLoading=false;requestScene();});}
-  function startChamber(){
-    if(chamberLoading||chamber||chamberFailed)return;
-    if(typeof Worker!=='function'||typeof OffscreenCanvas!=='function'){loadFallback();return;}
-    let cv,worker,bitmapContext,timeout;
-    let abandoned=false;const failure=error=>{if(abandoned)return;abandoned=true;clearTimeout(timeout);if(worker){worker.onerror=null;worker.onmessage=null;worker.terminate();}cv?.remove();chamber=null;chamberLoading=false;lastClip='';console.warn('Offscreen clockwork unavailable; using direct rendering',error);loadFallback();};
-    try{
-      cv=document.createElement('canvas');bitmapContext=cv.getContext('bitmaprenderer');if(!bitmapContext){loadFallback();return;}
-      worker=new Worker(clockworkURL(),{type:'module',name:'clockwork-interior'});
-      chamberLoading=true;installCanvas(cv);
-      const state={kind:'worker',canvas:cv,worker,busy:false,hasFrame:false,frame:null,requestId:0,lastSent:-10000};
-      timeout=setTimeout(()=>failure('Worker initialization timed out'),12000);
-      worker.onerror=e=>failure(e.message||'Worker failed');
-      worker.onmessage=e=>{const m=e.data;if(m.type==='error'){failure(m.message);return;}
-        if(m.type==='ready'){clearTimeout(timeout);chamber=state;chamberLoading=false;requestScene();return;}
-        if(m.type==='frame'){
-          clearTimeout(timeout);state.busy=false;
-          if(chamber!==state){m.bitmap.close();return;}
-          if(cv.width!==m.bitmap.width||cv.height!==m.bitmap.height){cv.width=m.bitmap.width;cv.height=m.bitmap.height;}
-          bitmapContext.transferFromImageBitmap(m.bitmap);state.frame={scroll:m.scroll,w:m.w,h:m.h,pad:m.pad};state.hasFrame=true;requestScene();
-        }
-      };
-      state.send=msg=>{state.busy=true;state.lastSent=performance.now();worker.postMessage(msg);timeout=setTimeout(()=>failure('Worker frame timed out'),15000);};
-      worker.postMessage({type:'init',dpr:Math.min(1.25,devicePixelRatio||1)});
-    }catch(e){failure(e);}
+  function requestScene(){if(chamber)chamber.sync([...apertureCache.values()]);}
+  function makeScene(){
+   if(!restoreButton){restoreButton=document.createElement('button');restoreButton.type='button';restoreButton.className='mechanical-restore';restoreButton.textContent='Reassemble panels ↻';restoreButton.hidden=true;document.body.append(restoreButton);restoreButton.addEventListener('click',restore);}
+   if(!chamber&&!chamberLoading&&!chamberFailed){
+    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=1',script?script.src:location.href);
+    import(url.href).then(m=>{chamber=m.createClockworkCompositor();requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork compositor unavailable',e);}).finally(()=>{chamberLoading=false;});
+   }
   }
-  function clipWorld(cv,rects,offset){
-    const path=rects.map(r=>{const l=r.left,t=r.top+offset,rr=r.right,bb=r.bottom+offset,k=Math.min(10,r.width/2,r.height/2);return 'M '+(l+k)+' '+t+' H '+(rr-k)+' Q '+rr+' '+t+' '+rr+' '+(t+k)+' V '+(bb-k)+' Q '+rr+' '+bb+' '+(rr-k)+' '+bb+' H '+(l+k)+' Q '+l+' '+bb+' '+l+' '+(bb-k)+' V '+(t+k)+' Q '+l+' '+t+' '+(l+k)+' '+t+' Z';}).join(' ');
-    if(path!==lastClip){cv.style.clipPath='path("'+path+'")';lastClip=path;}
+  function restore(){
+   for(const [el,state] of panels){state.animation?.cancel();el.classList.remove('mechanical-fallen','mechanical-falling');if(state.inertBefore)el.inert=true;else el.inert=false;for(const s of state.screws){s.classList.remove('removed','unscrewing');s.tabIndex=0;s.style.removeProperty('--turn');s.setAttribute('aria-label','Fastener');}state.removed=0;}
+   dropped.clear();for(const item of apertureCache.values())item.shadow.remove();apertureCache.clear();requestScene();
+   for(const e of particles){e.getAnimations().forEach(a=>a.cancel());e.remove();}particles.clear();restoreButton.hidden=true;
   }
-  function drawWorld(w,h,now,rects){
-    if(!rects.length){if(chamber)chamber.canvas.style.visibility='hidden';return;}
-    if(!chamber&&!chamberLoading&&!chamberFailed)startChamber();
-    const clock=performance.now(),y=scrollY;if(y!==lastScroll){lastScroll=y;lastScrollAt=clock;}const fast=clock-lastScrollAt<150;
-    const bounds={left:w,top:h,right:0,bottom:0};
-    for(const r of rects){bounds.left=Math.min(bounds.left,Math.max(0,r.left));bounds.top=Math.min(bounds.top,Math.max(0,r.top));bounds.right=Math.max(bounds.right,Math.min(w,r.right));bounds.bottom=Math.max(bounds.bottom,Math.min(h,r.bottom));}
-    if(chamber?.kind==='worker'){
-      const state=chamber,cv=state.canvas,pad=Math.min(220,Math.ceil(h*.25));
-      if(state.hasFrame&&state.frame.w===w&&state.frame.h===h){
-        const f=state.frame,delta=y-f.scroll,shift=-Math.max(-f.pad*.88,Math.min(f.pad*.88,delta*.72));
-        // The clip aperture stays exactly on the panel; only the world behind it moves.
-        cv.style.height=(h+2*f.pad)+'px';cv.style.width=w+'px';cv.style.transform='translate3d(0,'+(-f.pad+shift)+'px,0)';
-        clipWorld(cv,rects,f.pad-shift);cv.style.visibility=Math.abs(delta)>f.pad*1.8?'hidden':'visible';
-      }else cv.style.visibility='hidden';
-      const stale=!state.frame||state.frame.scroll!==y||state.frame.w!==w||state.frame.h!==h;
-      if(!state.busy&&(stale||!reduced())&&clock-state.lastSent>=(fast?24:42)){
-        const expanded={left:Math.max(0,bounds.left-20),right:Math.min(w,bounds.right+20),top:Math.max(0,bounds.top),bottom:Math.min(h+2*pad,bounds.bottom+2*pad)};
-        state.send({type:'frame',id:++state.requestId,w,h,pad,scroll:y,now,bounds:expanded,fast});
-      }
-      if(cv.style.visibility==='visible')return;
-    }else if(chamber?.kind==='direct'){try{
-      const cv=chamber.canvas;cv.style.height=h+'px';cv.style.width=w+'px';clipWorld(cv,rects,0);
-      if(cv.style.visibility!=='visible'||clock-lastWorld>=(fast?32:45)){chamber.render(w,h,y,now,bounds,fast);lastWorld=clock;chamber.hasFrame=true;cv.style.visibility='visible';}return;
-    }catch(e){chamber.canvas.remove();chamber=null;chamberFailed=true;console.warn('Clockwork frame unavailable',e);}}
-    // Dark recessed backing while the first frame arrives, or if WebGL is unavailable.
-    if(scene.style.visibility==='hidden'){const dpr=Math.min(1.25,devicePixelRatio||1);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);scene.style.visibility='visible';}
-    ctx.save();ctx.beginPath();for(const r of rects){if(ctx.roundRect)ctx.roundRect(r.left,r.top,r.width,r.height,10);else ctx.rect(r.left,r.top,r.width,r.height);}ctx.clip();const g=ctx.createRadialGradient(w*.4,h*.35,2,w*.4,h*.35,w*.6);g.addColorStop(0,'#322214');g.addColorStop(1,'#080706');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.restore();
-  }
-  // Cache each aperture in document coordinates; its shadow scrolls natively.
-  const apertureCache=new Map();
   function measureApertures(){
-    for(const el of dropped){const r=el.getBoundingClientRect();let item=apertureCache.get(el);if(!item){const shadow=document.createElement('div');shadow.className='mechanical-aperture';shadow.setAttribute('aria-hidden','true');document.body.append(shadow);item={shadow};apertureCache.set(el,item);}
-      Object.assign(item,{left:r.left+scrollX,top:r.top+scrollY,width:r.width,height:r.height});
-      Object.assign(item.shadow.style,{left:item.left+'px',top:item.top+'px',width:item.width+'px',height:item.height+'px'});
-    }
+   for(const el of dropped){
+    if(el.parentElement?.closest('.mechanical-fallen')){apertureCache.get(el)?.shadow.remove();apertureCache.delete(el);continue;}
+    const r=el.getBoundingClientRect();let item=apertureCache.get(el);
+    if(!item){const shadow=document.createElement('div');shadow.className='mechanical-aperture';shadow.setAttribute('aria-hidden','true');document.body.append(shadow);item={shadow};apertureCache.set(el,item);}
+    Object.assign(item,{left:r.left+scrollX,top:r.top+scrollY,width:r.width,height:r.height});
+    Object.assign(item.shadow.style,{left:item.left+'px',top:item.top+'px',width:item.width+'px',height:item.height+'px'});
+   }
+   requestScene();
   }
-  function visibleApertures(w,h){const x=scrollX,y=scrollY,rects=[];for(const a of apertureCache.values()){const left=a.left-x,top=a.top-y,right=left+a.width,bottom=top+a.height;if(bottom>0&&top<h&&right>0&&left<w&&a.width&&a.height)rects.push({left,top,right,bottom,width:a.width,height:a.height});}return rects;}
-  const apertureObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(dropped.size){measureApertures();requestScene();}}):null;
+  const apertureObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(dropped.size)measureApertures();}):null;
   if(apertureObserver)apertureObserver.observe(main);
-  function drawScene(now){raf=0;if(!ctx)return;const w=innerWidth,h=innerHeight,dpr=Math.min(1.25,devicePixelRatio||1),rects=visibleApertures(w,h);
-    const paintParticles=particles.length>0||!chamber||!chamber.hasFrame||chamber.canvas.style.visibility==='hidden';
-    if(paintParticles){if(scene.width!==Math.round(w*dpr)||scene.height!==Math.round(h*dpr)){scene.width=Math.round(w*dpr);scene.height=Math.round(h*dpr);}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);scene.style.visibility='visible';}else scene.style.visibility='hidden';
-    drawWorld(w,h,reduced()?0:now,rects);
-   for(let i=particles.length-1;i>=0;i--){const p=particles[i],t=(now-p.t)/1000;if(t>1.3){particles.splice(i,1);continue;}ctx.save();ctx.translate(p.x+p.vx*t,p.y+p.vy*t+390*t*t);ctx.rotate(p.r+t*8);ctx.globalAlpha=Math.max(0,1-t/1.3);if(p.screw){ctx.fillStyle='#84949c';ctx.strokeStyle='#c4d0d4';ctx.fillRect(-2,-2,4,14);ctx.strokeRect(-2,-2,4,14);ctx.beginPath();ctx.arc(0,-2,6,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#26313a';ctx.beginPath();ctx.moveTo(-3,-2);ctx.lineTo(3,-2);ctx.moveTo(0,-5);ctx.lineTo(0,1);ctx.stroke();}else{ctx.fillStyle='#d3b17e';ctx.fillRect(-1,-1,2,2);}ctx.restore();}
-   if((!document.hidden&&rects.length&&!reduced())||particles.length)requestScene();}
-  function fall(el,state){makeScene();restoreButton.hidden=false;state.inertBefore=el.inert;el.inert=true;el.classList.add('mechanical-falling');const finish=()=>{el.classList.remove('mechanical-falling');el.classList.add('mechanical-fallen');dropped.add(el);measureApertures();requestScene();};if(reduced()||!el.animate){finish();return;}state.animation=el.animate([{transform:'translateY(0) rotate(0)',opacity:1},{transform:'translateY(40px) rotate(3deg)',opacity:1,offset:.22},{transform:'translateY(115vh) rotate(19deg)',opacity:0}],{duration:850,easing:'cubic-bezier(.35,.02,.82,.5)'});state.animation.onfinish=finish;}
-  function removeScrew(el,state,s){if(s.classList.contains('removed'))return;makeScene();const r=s.getBoundingClientRect(),now=performance.now();s.classList.add('removed');s.tabIndex=-1;s.setAttribute('aria-label','Removed fastener');state.removed++;restoreButton.hidden=false;if(!reduced()){particles.push({x:r.left+r.width/2,y:r.top+r.height/2,vx:(Math.random()-.5)*50,vy:-35,r:0,t:now,screw:true});for(let i=0;i<7;i++)particles.push({x:r.left+r.width/2,y:r.top+r.height/2,vx:(Math.random()-.5)*110,vy:-Math.random()*90,r:Math.random()*6,t:now,screw:false});}requestScene();if(state.removed===4)fall(el,state);}
+  function fall(el,state){
+   makeScene();restoreButton.hidden=false;state.inertBefore=el.inert;el.inert=true;el.classList.add('mechanical-falling');
+   const finish=()=>{el.classList.remove('mechanical-falling');el.classList.add('mechanical-fallen');dropped.add(el);measureApertures();};
+   if(reduced()||!el.animate){finish();return;}state.animation=el.animate([{transform:'translateY(0) rotate(0)',opacity:1},{transform:'translateY(40px) rotate(3deg)',opacity:1,offset:.22},{transform:'translateY(115vh) rotate(19deg)',opacity:0}],{duration:850,easing:'cubic-bezier(.35,.02,.82,.5)'});state.animation.onfinish=finish;
+  }
+  function animateDebris(node,x,y,vx,vy,rotation,duration,scale=1){
+   node.style.left=x+'px';node.style.top=y+'px';document.body.append(node);particles.add(node);
+   const points=[0,.25,.5,.75,1].map(t=>({offset:t,transform:'translate3d('+px(vx*t)+','+px(vy*t+460*t*t)+',0) rotateZ('+(rotation*t)+'deg) rotateY('+(t*400)+'deg) scale('+scale*(1-.25*t)+')',opacity:t<.75?1:Math.max(0,(1-t)*4)}));
+   const animation=node.animate(points,{duration,easing:'linear',fill:'forwards'});const cleanup=()=>{node.remove();particles.delete(node);};animation.onfinish=cleanup;animation.oncancel=cleanup;
+  }
+  const px=n=>n.toFixed(2)+'px';
+  function dropFastener(x,y){
+   const id='metal-screw-'+(++debrisId),node=document.createElement('span');node.className='mechanical-debris screw-debris';node.setAttribute('aria-hidden','true');
+   // Brushed steel, a countersunk head, machined cross recess and helical threads.
+   const threads=Array.from({length:7},(_,i)=>{const yy=12+i*1.7;return '<path d="M8.2 '+yy+'L15.8 '+(yy+1.3)+'L15 '+(yy+2.05)+'L8 '+(yy+.75)+'Z" fill="url(#'+id+'-thread)" stroke="#53616a" stroke-width=".25"/>';}).join('');
+   node.innerHTML='<svg viewBox="0 0 24 33" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="'+id+'-steel" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#38434a"/><stop offset=".22" stop-color="#7b8a91"/><stop offset=".42" stop-color="#e1e5e5"/><stop offset=".57" stop-color="#aab5b9"/><stop offset=".83" stop-color="#55636b"/><stop offset="1" stop-color="#293238"/></linearGradient><linearGradient id="'+id+'-thread" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#d5dfe0"/><stop offset=".32" stop-color="#84959d"/><stop offset="1" stop-color="#354148"/></linearGradient><radialGradient id="'+id+'-head" cx=".32" cy=".23" r=".8"><stop stop-color="#d7dfe0"/><stop offset=".4" stop-color="#899ba4"/><stop offset=".78" stop-color="#64727b"/><stop offset="1" stop-color="#38464f"/></radialGradient></defs><path d="M8.4 8.5H15.6L15 24.2 12 28.4 9 24.2Z" fill="url(#'+id+'-steel)" stroke="#435058" stroke-width=".5"/>'+threads+'<path d="M3.5 5.6Q12 1 20.5 5.6L15.7 11H8.3Z" fill="url(#'+id+'-steel)" stroke="#52636c" stroke-width=".4"/><ellipse cx="12" cy="5.2" rx="8.5" ry="4.6" fill="url(#'+id+'-head)" stroke="#687b84" stroke-width=".45"/><path d="M10.7 2.2L13 2.2 13 4.15 16.8 4.15 16.8 5.95 13 5.95 13 8 10.7 8 10.7 5.95 7 5.95 7 4.15 10.7 4.15Z" fill="#263239" stroke="#697a82" stroke-width=".35"/><path d="M5.8 3.7Q10 1 14.2 1.8" fill="none" stroke="#f0f3f1" stroke-width=".45" opacity=".8"/></svg>';
+   animateDebris(node,x,y,(Math.random()-.5)*58,-40,240+Math.random()*280,1050,.94);
+   // A handful of small, irregular metallic filings, not gold confetti.
+   for(let i=0;i<3;i++){const flake=document.createElement('span');flake.className='mechanical-debris metal-filing';flake.setAttribute('aria-hidden','true');flake.style.width=(2.5+Math.random()*2.3)+'px';flake.style.height=(.7+Math.random()*.55)+'px';animateDebris(flake,x+(Math.random()-.5)*7,y,(Math.random()-.5)*75,-18-Math.random()*36,360*(Math.random()-.5),720+Math.random()*140,.85);}
+  }
+  function removeScrew(el,state,s){
+   if(s.classList.contains('removed'))return;makeScene();const r=s.getBoundingClientRect();s.classList.add('removed');s.tabIndex=-1;s.setAttribute('aria-label','Removed fastener');state.removed++;restoreButton.hidden=false;
+   if(!reduced()&&s.animate)dropFastener(r.left+r.width/2,r.top+r.height/2);if(state.removed===4)fall(el,state);
+  }
   document.querySelectorAll(screwTargets).forEach(el=>{if(el.closest('.secondary-work,.project-pagination,.resource-links')||el.querySelector(':scope > .phillips-corners'))return;el.classList.add('portfolio-fastener');const frame=document.createElement('span');frame.className='phillips-corners';const state={removed:0,screws:[]};panels.set(el,state);for(let i=0;i<4;i++){const s=document.createElement('span');s.className='phillips-screw';s.setAttribute('role','button');s.setAttribute('tabindex','0');s.setAttribute('aria-label','Fastener');s.innerHTML=screwIcon;state.screws.push(s);let spinning=false;const activate=()=>{if(spinning||s.classList.contains('removed'))return;spinning=true;if(reduced()||!s.animate){spinning=false;removeScrew(el,state,s);return;}s.classList.add('unscrewing');const face=s.querySelector('svg');const animation=face.animate([{transform:'rotate(0deg)'},{transform:'rotate(-720deg)'}],{duration:390,easing:'cubic-bezier(.2,.6,.4,1)',fill:'none'});animation.onfinish=()=>{spinning=false;if(!s.classList.contains('unscrewing'))return;s.classList.remove('unscrewing');removeScrew(el,state,s);};};s.addEventListener('pointerdown',e=>{e.stopPropagation();});s.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();activate();});s.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();e.stopPropagation();if(!e.repeat)activate();}});frame.append(s);}el.append(frame);});
-  window.addEventListener('scroll',()=>{if(dropped.size)requestScene();},{passive:true});window.addEventListener('resize',()=>{if(dropped.size){measureApertures();requestScene();}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&restoreButton&&!restoreButton.hidden)restore();});
+  window.addEventListener('resize',()=>{if(dropped.size)measureApertures();},{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&restoreButton&&!restoreButton.hidden)restore();});
   const skills=document.getElementById('skills');
   if(skills&&!skills.querySelector('.toolbox-tags')){const heading=skills.querySelector('h2');if(heading)heading.textContent='Engineering toolbox';skills.querySelectorAll('.skill-panel').forEach((panel,i)=>{if(i>2)return;const p=panel.querySelector('p');if(!p)return;const tags=document.createElement('div');tags.className='toolbox-tags';p.textContent.split(/,\s*(?![^()]*\))/).forEach(s=>{const tag=document.createElement('span');tag.textContent=s;tags.append(tag);});p.replaceWith(tags);});}
 })();

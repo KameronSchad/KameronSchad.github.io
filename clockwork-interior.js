@@ -5,7 +5,7 @@ function random(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(
 export function createClockwork(options={}){
  const {canvas=null,pixelRatio=1,worker=false,bake=false,lightTheme=false}=options,makeCanvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
  const renderer=new T.WebGLRenderer({...(canvas?{canvas}:{}),alpha:bake,antialias:bake||!worker,powerPreference:'high-performance',preserveDrawingBuffer:false});
- renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=lightTheme?1.55:1.26;renderer.setClearColor(0x080706,1);
+ renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=lightTheme?1.12:1.02;renderer.setClearColor(0x080706,1);
  const scene=new T.Scene();scene.background=new T.Color(lightTheme?0x8a7e68:0x080706);scene.fog=new T.FogExp2(lightTheme?0x8e816a:0x100c08,.00029);
  const camera=new T.PerspectiveCamera(37,1,10,4200);
  scene.add(new T.AmbientLight(lightTheme?0xe5e0ce:0xaca292,lightTheme?1.0:.50));const hemi=new T.HemisphereLight(0xb8b1a4,lightTheme?0x8e7556:0x413020,lightTheme?.9:.55);scene.add(hemi);
@@ -14,12 +14,12 @@ export function createClockwork(options={}){
  const rng=random(18237),texCanvas=makeCanvas();texCanvas.width=texCanvas.height=256;const tc=texCanvas.getContext('2d'),im=tc.createImageData(256,256);
  // Fine machining scratches mixed with larger mottling; neutral map for metals.
  const coarse=Array.from({length:256},()=>rng());function noise(x,y){const fx=x/16,fy=y/16,ix=Math.floor(fx)%16,iy=Math.floor(fy)%16,tx=fx%1,ty=fy%1;const a=coarse[iy*16+ix],b=coarse[iy*16+(ix+1)%16],c=coarse[((iy+1)%16)*16+ix],d=coarse[((iy+1)%16)*16+(ix+1)%16];return a*(1-tx)*(1-ty)+b*tx*(1-ty)+c*(1-tx)*ty+d*tx*ty;}
- for(let y=0;y<256;y++)for(let x=0;x<256;x++){const v=Math.max(30,Math.min(240,155+noise(x,y)*52+(rng()-.5)*62+Math.sin(y*2.7)*7));const i=4*(y*256+x);im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;}tc.putImageData(im,0,0);
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){const v=Math.max(18,Math.min(247,80+noise(x,y)*122+(rng()-.5)*75+Math.sin(y*2.7)*13));const i=4*(y*256+x);im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;}tc.putImageData(im,0,0);
  const tex=new T.CanvasTexture(texCanvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
  const bump=tex.clone();bump.colorSpace=T.NoColorSpace;bump.needsUpdate=true;
- const mat=(color,roughness=.65,metalness=.57)=>new T.MeshStandardMaterial({color,roughness,metalness,map:tex,bumpMap:bump,bumpScale:.45});
- const brass=mat(lightTheme?0xc5a466:0xa17840,.55,.70),bronze=mat(lightTheme?0xa37b56:0x805334,.64,.67),iron=mat(lightTheme?0x77766d:0x4b4841,.77,.57),steel=mat(lightTheme?0xaaa99d:0x68645a,.67,.65),copper=mat(lightTheme?0xb37b52:0x96623c,.59,.65),dark=mat(lightTheme?0x62584a:0x242421,.88,.3),wall=mat(lightTheme?0xb1a18a:0x343029,.95,.25),bolt=mat(lightTheme?0xa08b6e:0x786650,.59,.69),black=mat(lightTheme?0x453c30:0x181711,.85,.3);
- const colors=[brass,bronze,iron,steel],gcache=new Map(),chunks=new Map(),moving=[],lights=[];const activeLights=Array.from({length:3},()=>{const light=new T.PointLight(0xffad5b,0,560,2);scene.add(light);return light;});
+ const mat=(color,roughness=.43,metalness=.85)=>new T.MeshStandardMaterial({color,roughness,metalness,map:tex,bumpMap:bump,bumpScale:.85,roughnessMap:bump,envMapIntensity:.82});
+ const brass=mat(lightTheme?0x947347:0x87643c,.46,.88),bronze=mat(lightTheme?0x925b3d:0x79482e,.43,.88),iron=mat(lightTheme?0x504b45:0x3d3934,.57,.80),steel=mat(lightTheme?0x777570:0x555653,.38,.91),copper=mat(lightTheme?0xa16c45:0x925536,.39,.90),dark=mat(0x24221f,.76,.46),wall=mat(lightTheme?0x61564a:0x3d352d,.72,.66),bolt=mat(0x79634d,.42,.87),black=mat(0x171511,.85,.35);
+ const colors=[copper,bronze,iron,steel],gcache=new Map(),chunks=new Map(),moving=[],lights=[];const activeLights=Array.from({length:3},()=>{const light=new T.PointLight(0xffad5b,0,560,2);scene.add(light);return light;});
  const cylGeo=new T.CylinderGeometry(1,1,1,20),sphereGeo=new T.SphereGeometry(1,16,10);
  function cylinder(parent,x,y,z,r,depth,material){const m=new T.Mesh(cylGeo,material);m.rotation.x=PI/2;m.scale.set(r,depth,r);m.position.set(x,y,z);parent.add(m);return m;}
  function box(parent,x,y,z,w,h,d,material){const m=new T.Mesh(new T.BoxGeometry(w,h,d),material);m.position.set(x,y,z);parent.add(m);return m;}
@@ -96,15 +96,24 @@ export function createClockwork(options={}){
  // no 3D rendering or bitmap copying is required during normal scrolling.
  const BAKE_SPAN=900,BAKE_MODULE=4.6;
  const bakeScene=new T.Scene(),bakeCamera=new T.OrthographicCamera(-1,1,1,-1,.1,4000);
- const ba=new T.AmbientLight(lightTheme?0xf2e7d4:0xc3b49e,lightTheme?1.3:.80);
- const bh=new T.HemisphereLight(0xe3ddcf,lightTheme?0x9c8061:0x433022,lightTheme?1.1:.65);
- const bk=new T.DirectionalLight(0xffd6aa,lightTheme?2.0:2.1);bk.position.set(-300,450,950);
- const bf=new T.DirectionalLight(0xc9d9e4,lightTheme?.8:.52);bf.position.set(500,-250,400);
+ const ba=new T.AmbientLight(0xc3b49e,lightTheme?.57:.37);
+ const bh=new T.HemisphereLight(0xb7aa98,0x2d1a10,lightTheme?.55:.36);
+ const bk=new T.DirectionalLight(0xffc28b,lightTheme?2.4:2.1);bk.position.set(-550,680,350);
+ const bf=new T.DirectionalLight(0xb7c2c1,lightTheme?.55:.36);bf.position.set(500,-250,240);
  bakeScene.add(ba,bh,bk,bf);
+ // Original procedural reflection environment: narrow bright workshop light strips
+ // and dark surroundings produce true metallic specular response, not matte paper.
+ const envCanvas=makeCanvas();envCanvas.width=512;envCanvas.height=256;const ec=envCanvas.getContext('2d');
+ ec.fillStyle='#171410';ec.fillRect(0,0,512,256);
+ for(const [x,y,w,h,col] of [[65,15,38,110,'#db9b61'],[270,28,8,154,'#bba994'],[410,65,26,72,'#7c8b91'],[165,0,95,24,'#e4c29b'],[12,142,110,22,'#48382b']]){
+  const gr=ec.createLinearGradient(x,0,x+w,0);gr.addColorStop(0,'#171410');gr.addColorStop(.25,col);gr.addColorStop(.75,col);gr.addColorStop(1,'#171410');ec.fillStyle=gr;ec.fillRect(x,y,w,h);
+ }
+ const envTex=new T.CanvasTexture(envCanvas);envTex.mapping=T.EquirectangularReflectionMapping;envTex.colorSpace=T.SRGBColorSpace;
+ const pmrem=new T.PMREMGenerator(renderer),envTarget=pmrem.fromEquirectangular(envTex);bakeScene.environment=envTarget.texture;scene.environment=envTarget.texture;envTex.dispose();pmrem.dispose();
  function bakeView(group,w,h,centerY,opaque=false,dpr=1){
   const scale=Math.min(dpr,2048/Math.max(w,h));renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false);
   renderer.setScissorTest(false);renderer.setViewport(0,0,renderer.domElement.width,renderer.domElement.height);
-  renderer.setClearColor(lightTheme?0x9b8d75:0x171512,opaque?1:0);
+  renderer.setClearColor(lightTheme?0x29231d:0x100d0b,opaque?1:0);
   bakeCamera.left=-w/2;bakeCamera.right=w/2;bakeCamera.top=h/2;bakeCamera.bottom=-h/2;bakeCamera.position.set(0,centerY,1100);bakeCamera.lookAt(0,centerY,0);bakeCamera.updateProjectionMatrix();
   bakeScene.add(group);renderer.render(bakeScene,bakeCamera);bakeScene.remove(group);
   return renderer.domElement;
@@ -116,23 +125,33 @@ export function createClockwork(options={}){
   const cv=bakeView(group,side,side,0,false,Math.max(1.4,dpr));disposeBaked(group);return {canvas:cv,side,pitch:r};
  }
  function tileLayout(w,index,layer){
-  const R=random(53801+index*971+layer*13131),G=[],steam=[],lamps=[],W=w/2;if(layer<0)return {gears:G,steam,lamps,random:R};
+  const R=random(53801+index*971+layer*13131),G=[],steam=[],lamps=[],chains=[],linkages=[],W=w/2;if(layer<0)return {gears:G,steam,lamps,chains,linkages,random:R};
   const module=BAKE_MODULE,scale=[.68,.86,1.03][layer];
   const nOptions=[18,24,32,42,56];
   function addTrain(x,y,ns,ang,phase,speed,style=0,sc=scale){
    let oldN=ns[0],px=x,py=y,ph=phase,sp=speed;
    for(let k=0;k<ns.length;k++){const n=ns[k];if(k){const a=ang+(k-1)*(k%2?0:.95),dist=module*sc*(oldN+n)/2;px+=Math.cos(a)*dist;py+=Math.sin(a)*dist;ph=a+PI+(oldN/n)*a-PI/n-(oldN/n)*ph;sp=-sp*oldN/n;}
-    const material=(style+k)%4,form=k%3===2?2:k%2;G.push({x:px,y:py,n,material,style:form,scale:sc,phase:ph,speed:sp,large:false});oldN=n;
+    const material=[0,0,1,0,2,0,1,3][(style+k*3)%8],form=k%3===2?2:k%2;G.push({x:px,y:py,n,material,style:form,scale:sc,phase:ph,speed:sp,large:false});oldN=n;
    }
   }
   // A rare deep, enormous reduction wheel and its faster driving pinion.
   if(layer===0&&R()<.13){const x=w*(.30+R()*.40),y=BAKE_SPAN*(.35+R()*.30),sc=1.62;const start=G.length;addTrain(x,y,[96,24],R()*TAU,R()*TAU,.000013,1,sc);G[start].large=true;G[start+1].large=true;}
-  const cols=w<700?2:Math.min(4,Math.max(2,Math.floor(w/340)));
+  const cols=w<700?2:Math.min(5,Math.max(2,Math.floor(w/300)));
   for(let row=0;row<2;row++)for(let i=0;i<cols;i++){
    const x=(i+.40+R()*.20)*w/cols,y=170+row*410+(R()-.5)*120,ns=[nOptions[2+Math.floor(R()*3)],nOptions[Math.floor(R()*2)]];
    if(layer===1&&R()>.65)ns.push(24);addTrain(x,y,ns,(i%2?2.8:.35)+(R()-.5)*.9,R()*TAU,(.000085+R()*.00008)*(layer===0?.72:1),(i+row+layer)%4);
   }
-  return {gears:G,steam,lamps,random:R};
+  // Offset sprockets with a closed, external-tangent chain loop. Both wheels
+  // turn the same way, with equal chain velocity at their pitch circles.
+  if(layer>0){
+   const x=w*(.23+R()*.20),y=310+R()*90,n1=24,n2=42,sc=scale*.73,r1=n1*module*sc/2,r2=n2*module*sc/2;
+   const angle=(R()-.5)*.38,dist=Math.max(r1+r2+70,180),x2=x+Math.cos(angle)*dist,y2=y+Math.sin(angle)*dist;
+   if(x2+r2<w-10){const speed=.00015+R()*.00004;G.push({x,y,n:n1,material:0,style:1,scale:sc,phase:0,speed},{x:x2,y:y2,n:n2,material:1,style:0,scale:sc,phase:0,speed:speed*n1/n2});chains.push({x,y,x2,y2,r1,r2,velocity:speed*r1});}
+   // Crank and connecting rod between two synchronized eccentric pins.
+   const cx=w*(.57+R()*.14),cy=755+R()*28,rr=24*module*scale*.58/2,len=135;
+   if(cx+len+rr<w-5){const speed=.00016,sc2=scale*.58;G.push({x:cx,y:cy,n:24,material:0,style:2,scale:sc2,phase:0,speed},{x:cx+len,y:cy,n:24,material:2,style:2,scale:sc2,phase:0,speed});linkages.push({x:cx,y:cy,len,throw:rr*.53,speed});}
+  }
+  return {gears:G,steam,lamps,chains,linkages,random:R};
  }
  function artworkBlob(cv,quality){return typeof cv.convertToBlob==='function'?cv.convertToBlob({type:'image/webp',quality}):new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed')),'image/webp',quality));}
  async function bakeTile(w,index,layer,dpr){
@@ -140,7 +159,7 @@ export function createClockwork(options={}){
   // Rear metal backing uses a fixed tile seam; other layers are transparent.
   if(layer===-1){
    for(let y=0;y<S;y+=225)for(let x=-W;x<W;x+=260){
-    box(group,x+130,-y-112.5,-20,257,222,8,wall);for(const dx of [8,252])for(const dy of [8,217])cylinder(group,x+dx,-y-dy,-14,2.7,5,bolt);
+    const plate=box(group,x+130,-y-112.5,-20,257,222,8,wall);plate.material=wall;for(const dx of [8,130,252])for(const dy of [8,217])cylinder(group,x+dx,-y-dy,-14,3.1,5,bolt);for(const dy of [5,220])box(group,x+130,-y-dy,-13,256,2,2,iron);
    }
   }else{
    // Each pipe enters and leaves its tile at the same lane and diameter.
@@ -160,7 +179,7 @@ export function createClockwork(options={}){
   }
   // Leave all animated gear surfaces out of the tile. They are shared sprites.
   const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(cv,.94);
-  disposeBaked(group);return {blob,gears:layer<0?[]:layout.gears,steam:layout.steam,lamps:layout.lamps};
+  disposeBaked(group);return {blob,gears:layer<0?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,linkages:layout.linkages};
  }
  async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(canvas,.96),side,pitch};}
 

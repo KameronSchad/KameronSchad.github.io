@@ -46,7 +46,7 @@
 <dialog class="lightbox" id="lightbox" aria-label="Expanded engineering image"><button class="lightbox-dismiss" type="button" data-lightbox-close aria-label="Close image">Close ×</button><img alt="" data-lightbox-image><p data-lightbox-caption></p></dialog>
 <script>(()=>{const root=document.getElementById('interactive-gantry');if(!root)return;const a=root.querySelector('[data-crank=left]'),b=root.querySelector('[data-crank=right]'),svg=root.querySelector('#corexy-svg'),q=s=>root.querySelector(s),limit=n=>Math.max(-100,Math.min(100,n)),values=[0,0],trail=[],keys=new Set(),motion=()=>document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
 let demo=!motion(),link='off',visible=true,frame=0,last=0,elapsed=0,shape='auto',dragging=false,route=null,cycleIndex=0,transfer=false;const names=['circle','star','square','eight'];
-const trailGroup=q('#corexy-trail'),ns='http://www.w3.org/2000/svg',trailLife=22500;
+const trailGroup=q('#corexy-trail'),ns='http://www.w3.org/2000/svg',trailLife=6000;
 const trailSegments=Array.from({length:32},(_,i)=>{const e=document.createElementNS(ns,'path');e.setAttribute('fill','none');e.setAttribute('opacity',(.86*Math.pow(i/31,1.65)).toFixed(3));trailGroup.append(e);return e;});
 function drawTrail(now){while(trail.length&&now-trail[0].t>trailLife)trail.shift();const paths=Array.from({length:32},()=>[]);let previous=-1;
  for(let k=1;k<trail.length;k++){const p=trail[k-1],n=trail[k],bucket=Math.min(31,Math.max(0,Math.floor((1-(now-n.t)/trailLife)*32)));if(n.breakBefore){previous=-1;continue;}if(bucket!==previous)paths[bucket].push('M'+p.x.toFixed(1)+' '+p.y.toFixed(1));paths[bucket].push('L'+n.x.toFixed(1)+' '+n.y.toFixed(1));previous=bucket;}

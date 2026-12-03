@@ -167,7 +167,7 @@ export function createClockwork(options={}){
   const group=new T.Group(),n=spec.n,r=n*BAKE_MODULE/2,side=Math.ceil(2*(r+BAKE_MODULE+5));
   gear(group,0,0,0,n,BAKE_MODULE,Math.max(7,BAKE_MODULE*2),colors[spec.material],spec.style,0,0);
   // Render large wheels at their actual display scale, not a magnified 950px sprite.
-  const giant=n===144;const cv=bakeView(group,side,side,0,false,giant?Math.max(4.8,dpr):Math.max(1.4,dpr),giant?4096:2048);disposeBaked(group);return {canvas:cv,side,pitch:r};
+  const giant=n===144||spec.large;const cv=bakeView(group,side,side,0,false,giant?Math.max(4.8,dpr):Math.max(1.4,dpr),giant?4096:2048);disposeBaked(group);return {canvas:cv,side,pitch:r};
  }
  function tileLayout(w,index,layer){
   const R=random((worldSeed^Math.imul(index+12345,971)^Math.imul(layer+7,13131))|0),G=[],steam=[],lamps=[],chains=[],linkages=[],W=w/2;if(layer===-1)return {gears:G,steam,lamps,chains,linkages,random:R};

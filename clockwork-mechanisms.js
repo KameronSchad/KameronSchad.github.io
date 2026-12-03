@@ -253,16 +253,34 @@ export function cylinderPose(angle){
 }
 
 function cylinder(svg,paint,spec){
- const assembly=draw(svg,'g',{transform:'translate(68 0)'});
  const w=[171,73],pivot=[39,78],axisSign=spec.mirrored?-1:1;
+ const phase=spec.phase*axisSign,dir=Math.sign(spec.speed)*axisSign,period=TAU/Math.abs(spec.speed);
+ const spinning=[{transform:turn(phase)},{transform:turn(phase+dir*360)}];
  const bed=draw(svg,'g');
- svg.insertBefore(bed,assembly);
  block(bed,8,117,263,13,paint.iron,'#393029',4);
  block(bed,13,125,249,9,'#211a16','#30241c',2);
  path(bed,'M30 96H53L69 127H18Z',paint.iron,'#3b3027',1.8);
  path(bed,'M100 123L118 85L132 123Z',paint.iron,'#352a22',1.8);
  for(const x of [23,69,120,224,254])bolt(bed,x,123,3.4);
- const phase=spec.phase*axisSign,dir=Math.sign(spec.speed)*axisSign,period=TAU/Math.abs(spec.speed);
+ // Equal sprockets carry crankshaft speed to a step-up pair on the pump bracket.
+ const driverTeeth=54,pinionTeeth=18,gearModule=.72,ratio=driverTeeth/pinionTeeth;
+ const pumpX=36,driveY=27,driverX=pumpX+(driverTeeth+pinionTeeth)*gearModule/2;
+ const sprockets=[{x:239,y:73,r:10,side:1},{x:driverX,y:driveY,r:10,side:1}];
+ const {d,length}=beltRoute(sprockets);
+ path(bed,`M${driverX} ${driveY}L57 55L62 114`,'none','#191613',13);
+ path(bed,`M${driverX} ${driveY}L57 55L62 114`,'none',paint.iron,8);
+ support(bed,driverX,driveY,11,paint,5);
+ for(const {x,y,r} of sprockets)circle(svg,x,y,r,paint.iron);
+ path(svg,d,'none','#15110e',6);
+ path(svg,d,'none','#493e31',3);
+ const links=path(svg,d,'none','#695b48',2);
+ const pitch=length/Math.round(length/4);
+ links.setAttribute('stroke-dasharray',`${pitch*.42} ${pitch*.58}`);
+ const chain=links.animate?.([{strokeDashoffset:'0px'},{strokeDashoffset:`${-pitch*dir}px`}],
+  {duration:period*pitch/(TAU*sprockets[0].r),iterations:Infinity});
+ if(chain){chain.pause();chain.currentTime=0;}
+ const assembly=draw(svg,'g',{transform:'translate(68 0)'});
+
  // The mounted feed pump is plumbed into the cylinder's fixed trunnion.
  block(svg,9,96,59,21,paint.iron,'#382a21',4);
  block(svg,17,55,38,47,paint.brass,'#2c211a',5);
@@ -272,11 +290,22 @@ function cylinder(svg,paint,spec){
  path(svg,pipe,'none','#4e3024',9);
  path(svg,pipe,'none','#70432f',4);
  if(!spec.feed)block(svg,12,96,13,10,paint.brass);
+ const camRadius=7,throwRadius=5;
+ const followerTop=driveY+camRadius-throwRadius;
  const plunger=draw(svg,'g');
- path(plunger,'M36 67V42','none',paint.shaft,7);
- block(plunger,23,40,26,8,paint.iron);
+ block(svg,28,47,16,16,paint.iron);
+ path(plunger,`M${pumpX} 67V${followerTop+4}`,'none',paint.shaft,6);
+ block(plunger,23,followerTop,26,5,paint.iron,'#4a3c31',2);
  block(svg,12,62,48,21,paint.iron,'#443327',3);
  bolt(svg,21,74);bolt(svg,50,74);
+ const driver=spur(svg,driverX,driveY,driverTeeth,gearModule,paint);
+ const pinion=spur(svg,pumpX,driveY,pinionTeeth,gearModule,paint);
+ circle(pinion,pumpX+throwRadius,driveY,camRadius,paint.iron,'#584638',1.2);
+ bolt(pinion,pumpX,driveY,2.4);
+ // The right-hand driver meets the pinion on the pinion's zero-angle side.
+ const meshPhase=(2+ratio)*180-180/pinionTeeth-phase*ratio;
+ const camPeriod=period/ratio;
+ const camSpin=[{transform:turn(meshPhase)},{transform:turn(meshPhase-dir*360)}];
  svg=assembly;
  block(svg,26,111,171,16,paint.iron,'#504438',4);
  path(svg,'M39 78L52 116M171 73L155 116','none',paint.iron,17);
@@ -303,11 +332,12 @@ function cylinder(svg,paint,spec){
   const pose=cylinderPose((phase+dir*i*360/48)*Math.PI/180);
   angles.push({transform:turn(degrees(pose.angle))});
   strokes.push({transform:translate(pivot[0]+pose.length-126)});
-  pump.push({transform:translate(0,5+5*Math.sin((phase+dir*i*360/48)*Math.PI/180))});
+  const camAngle=(meshPhase-dir*i*360/48)*PI/180;
+  pump.push({transform:translate(0,throwRadius*(1+Math.sin(camAngle)))});
  }
- const spinning=[{transform:turn(phase)},{transform:turn(phase+dir*360)}];
  return [motion(crank,spinning,period),motion(oscillating,angles,period),
-  motion(rod,strokes,period),motion(plunger,pump,period)];
+  motion(rod,strokes,period),motion(driver,spinning,period),motion(pinion,camSpin,camPeriod),
+  motion(plunger,pump,camPeriod),chain];
 }
 
 const ESCAPE_TEETH=24,ESCAPE_PITCH=360/ESCAPE_TEETH,ESCAPE_SWING=6.5;

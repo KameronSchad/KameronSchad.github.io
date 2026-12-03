@@ -5,7 +5,7 @@ function random(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(
 export function createClockwork(options={}){
  const {canvas=null,pixelRatio=1,worker=false,bake=false,lightTheme=false}=options,makeCanvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
  const renderer=new T.WebGLRenderer({...(canvas?{canvas}:{}),alpha:bake,antialias:bake||!worker,powerPreference:'high-performance',preserveDrawingBuffer:false});
- renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=lightTheme?1.12:1.02;renderer.setClearColor(0x080706,1);
+ renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=lightTheme?1.42:1.28;renderer.setClearColor(0x080706,1);
  const scene=new T.Scene();scene.background=new T.Color(lightTheme?0x8a7e68:0x080706);scene.fog=new T.FogExp2(lightTheme?0x8e816a:0x100c08,.00029);
  const camera=new T.PerspectiveCamera(37,1,10,4200);
  scene.add(new T.AmbientLight(lightTheme?0xe5e0ce:0xaca292,lightTheme?1.0:.50));const hemi=new T.HemisphereLight(0xb8b1a4,lightTheme?0x8e7556:0x413020,lightTheme?.9:.55);scene.add(hemi);
@@ -14,11 +14,11 @@ export function createClockwork(options={}){
  const rng=random(18237),texCanvas=makeCanvas();texCanvas.width=texCanvas.height=256;const tc=texCanvas.getContext('2d'),im=tc.createImageData(256,256);
  // Fine machining scratches mixed with larger mottling; neutral map for metals.
  const coarse=Array.from({length:256},()=>rng());function noise(x,y){const fx=x/16,fy=y/16,ix=Math.floor(fx)%16,iy=Math.floor(fy)%16,tx=fx%1,ty=fy%1;const a=coarse[iy*16+ix],b=coarse[iy*16+(ix+1)%16],c=coarse[((iy+1)%16)*16+ix],d=coarse[((iy+1)%16)*16+(ix+1)%16];return a*(1-tx)*(1-ty)+b*tx*(1-ty)+c*(1-tx)*ty+d*tx*ty;}
- for(let y=0;y<256;y++)for(let x=0;x<256;x++){const v=Math.max(18,Math.min(247,80+noise(x,y)*122+(rng()-.5)*75+Math.sin(y*2.7)*13));const i=4*(y*256+x);im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;}tc.putImageData(im,0,0);
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){const v=Math.max(18,Math.min(247,133+noise(x,y)*100+(rng()-.5)*62+Math.sin(y*2.7)*10));const i=4*(y*256+x);im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;}tc.putImageData(im,0,0);
  const tex=new T.CanvasTexture(texCanvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
  const bump=tex.clone();bump.colorSpace=T.NoColorSpace;bump.needsUpdate=true;
- const mat=(color,roughness=.43,metalness=.85)=>new T.MeshStandardMaterial({color,roughness,metalness,map:tex,bumpMap:bump,bumpScale:.85,roughnessMap:bump,envMapIntensity:.82});
- const brass=mat(lightTheme?0x947347:0x87643c,.46,.88),bronze=mat(lightTheme?0x925b3d:0x79482e,.43,.88),iron=mat(lightTheme?0x504b45:0x3d3934,.57,.80),steel=mat(lightTheme?0x777570:0x555653,.38,.91),copper=mat(lightTheme?0xa16c45:0x925536,.39,.90),dark=mat(0x24221f,.76,.46),wall=mat(lightTheme?0x61564a:0x3d352d,.72,.66),bolt=mat(0x79634d,.42,.87),black=mat(0x171511,.85,.35);
+ const mat=(color,roughness=.43,metalness=.85)=>new T.MeshStandardMaterial({color,roughness,metalness,map:tex,bumpMap:bump,bumpScale:.85,roughnessMap:bump,envMapIntensity:1.32});
+ const brass=mat(lightTheme?0xc29b5e:0xb18a50,.44,.68),bronze=mat(lightTheme?0xb77e55:0xa16c45,.46,.64),iron=mat(lightTheme?0x706b63:0x625b51,.57,.55),steel=mat(lightTheme?0x999b95:0x80837d,.39,.74),copper=mat(lightTheme?0xc68a61:0xb77b51,.42,.67),dark=mat(0x34302a,.76,.38),wall=mat(lightTheme?0x786a5b:0x64584b,.72,.38),bolt=mat(0x968270,.42,.65),black=mat(0x211b16,.85,.25);
  const colors=[copper,bronze,iron,steel],gcache=new Map(),chunks=new Map(),moving=[],lights=[];const activeLights=Array.from({length:3},()=>{const light=new T.PointLight(0xffad5b,0,560,2);scene.add(light);return light;});
  const cylGeo=new T.CylinderGeometry(1,1,1,20),sphereGeo=new T.SphereGeometry(1,16,10);
  function cylinder(parent,x,y,z,r,depth,material){const m=new T.Mesh(cylGeo,material);m.rotation.x=PI/2;m.scale.set(r,depth,r);m.position.set(x,y,z);parent.add(m);return m;}
@@ -96,17 +96,17 @@ export function createClockwork(options={}){
  // no 3D rendering or bitmap copying is required during normal scrolling.
  const BAKE_SPAN=900,BAKE_MODULE=4.6;
  const bakeScene=new T.Scene(),bakeCamera=new T.OrthographicCamera(-1,1,1,-1,.1,4000);
- const ba=new T.AmbientLight(0xc3b49e,lightTheme?.57:.37);
- const bh=new T.HemisphereLight(0xb7aa98,0x2d1a10,lightTheme?.55:.36);
- const bk=new T.DirectionalLight(0xffc28b,lightTheme?2.4:2.1);bk.position.set(-550,680,350);
- const bf=new T.DirectionalLight(0xb7c2c1,lightTheme?.55:.36);bf.position.set(500,-250,240);
+ const ba=new T.AmbientLight(0xd7c7b1,lightTheme?1.0:.80);
+ const bh=new T.HemisphereLight(0xd0c3ae,0x6e4b35,lightTheme?.95:.75);
+ const bk=new T.DirectionalLight(0xffca97,lightTheme?3.0:2.6);bk.position.set(-480,530,850);
+ const bf=new T.DirectionalLight(0xc3c8c3,lightTheme?1.0:.82);bf.position.set(500,-250,600);
  bakeScene.add(ba,bh,bk,bf);
  // Original procedural reflection environment: narrow bright workshop light strips
  // and dark surroundings produce true metallic specular response, not matte paper.
  const envCanvas=makeCanvas();envCanvas.width=512;envCanvas.height=256;const ec=envCanvas.getContext('2d');
- ec.fillStyle='#171410';ec.fillRect(0,0,512,256);
+ ec.fillStyle='#42372b';ec.fillRect(0,0,512,256);
  for(const [x,y,w,h,col] of [[65,15,38,110,'#db9b61'],[270,28,8,154,'#bba994'],[410,65,26,72,'#7c8b91'],[165,0,95,24,'#e4c29b'],[12,142,110,22,'#48382b']]){
-  const gr=ec.createLinearGradient(x,0,x+w,0);gr.addColorStop(0,'#171410');gr.addColorStop(.25,col);gr.addColorStop(.75,col);gr.addColorStop(1,'#171410');ec.fillStyle=gr;ec.fillRect(x,y,w,h);
+  const gr=ec.createLinearGradient(x,0,x+w,0);gr.addColorStop(0,'#42372b');gr.addColorStop(.25,col);gr.addColorStop(.75,col);gr.addColorStop(1,'#42372b');ec.fillStyle=gr;ec.fillRect(x,y,w,h);
  }
  const envTex=new T.CanvasTexture(envCanvas);envTex.mapping=T.EquirectangularReflectionMapping;envTex.colorSpace=T.SRGBColorSpace;
  const pmrem=new T.PMREMGenerator(renderer),envTarget=pmrem.fromEquirectangular(envTex);bakeScene.environment=envTarget.texture;scene.environment=envTarget.texture;envTex.dispose();pmrem.dispose();
@@ -158,8 +158,24 @@ export function createClockwork(options={}){
   const layout=tileLayout(w,index,layer),R=layout.random,group=new T.Group(),W=w*.55,S=BAKE_SPAN;
   // Rear metal backing uses a fixed tile seam; other layers are transparent.
   if(layer===-1){
-   for(let y=0;y<S;y+=225)for(let x=-W;x<W;x+=260){
-    const plate=box(group,x+130,-y-112.5,-20,257,222,8,wall);plate.material=wall;for(const dx of [8,130,252])for(const dy of [8,217])cylinder(group,x+dx,-y-dy,-14,3.1,5,bolt);for(const dy of [5,220])box(group,x+130,-y-dy,-13,256,2,2,iron);
+   // Staggered, overlapping boiler plates, with irregular rectangular seams
+   // and individually domed rivets. Every tile meets the next at y=900.
+   const plateMats=Array.from({length:7},(_,i)=>{const m=wall.clone();m.color.multiplyScalar(.70+i*.095);return m;});
+   const rivetMat=bolt,edgeMat=dark,rows=[0,154,398,601,900];
+   for(let row=0;row<rows.length-1;row++){
+    const y=rows[row],height=rows[row+1]-y;let x=-W-80-(row%2)*105;
+    while(x<W+30){
+     const pw=160+Math.floor(R()*210),m=plateMats[Math.floor(R()*plateMats.length)],z=-25+Math.floor(R()*4)*1.3;
+     box(group,x+pw/2,-y-height/2,z-4,pw-1,height-1,8,edgeMat);
+     box(group,x+pw/2,-y-height/2,z,pw-3,height-3,5,m);
+     for(const yy of [y+10,y+height-10])for(let xx=x+12;xx<=x+pw-10;xx+=35){
+      const rivet=new T.Mesh(sphereGeo,rivetMat);rivet.position.set(xx,-yy,z+3);rivet.scale.set(3.8,3.8,2.4);group.add(rivet);
+     }
+     for(const xx of [x+11,x+pw-11])for(let yy=y+40;yy<y+height-25;yy+=37){
+      const rivet=new T.Mesh(sphereGeo,rivetMat);rivet.position.set(xx,-yy,z+3);rivet.scale.set(3.8,3.8,2.4);group.add(rivet);
+     }
+     x+=pw;
+    }
    }
   }else{
    // Each pipe enters and leaves its tile at the same lane and diameter.
@@ -179,7 +195,7 @@ export function createClockwork(options={}){
   }
   // Leave all animated gear surfaces out of the tile. They are shared sprites.
   const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(cv,.94);
-  disposeBaked(group);return {blob,gears:layer<0?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,linkages:layout.linkages};
+  disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer<0?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,linkages:layout.linkages};
  }
  async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(canvas,.96),side,pitch};}
 

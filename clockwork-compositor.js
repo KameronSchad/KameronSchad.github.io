@@ -2,7 +2,7 @@
    during scrolling. All apertures use the same document-space tile registry. */
 const SPAN=900,TAU=Math.PI*2;
 const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.20},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
-const WORLD_URL=new URL('./clockwork-interior.js?v=16',import.meta.url).href;
+const WORLD_URL=new URL('./clockwork-interior.js?v=17',import.meta.url).href;
 const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style+':'+(g.large?'large':'normal');
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
@@ -81,7 +81,7 @@ export function createClockworkCompositor(){
   el.style.left='0';el.style.top='0';wrap.append(el);tile.node.append(wrap);
   tile.waiting++;const free=acquire(spriteKey(g,tile.layer),{type:'sprite',spec:{n:g.n,material:g.material,style:g.style,layer:tile.layer,large:!!g.large}},priority+.1,data=>{
    if(!tile.alive)return;tile.waiting=Math.max(0,tile.waiting-1);const size=data.side*g.scale;wrap.style.width=px(size);wrap.style.height=px(size);wrap.style.marginLeft=px(-size/2);wrap.style.marginTop=px(-size/2);el.src=data.url;decodeAsset(el,tile);
-   if(!tile.animations.some(a=>a.el===el)){const animation=rotateGear(el,g);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:g,animation});}
+   if(!tile.animations.some(a=>a.el===el)){const animation=rotateGear(el,g);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:g,animation});schedule();}
   });
   tile.releases.push(free);
  }
@@ -94,7 +94,7 @@ export function createClockworkCompositor(){
    if(!tile.alive)return;tile.waiting=Math.max(0,tile.waiting-1);
    const size=data.side*f.radius*.735/data.pitch;
    Object.assign(wrap.style,{width:px(size),height:px(size),marginLeft:px(-size/2),marginTop:px(-size/2)});
-   el.src=data.url;decodeAsset(el,tile);const animation=rotateGear(el,f);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:f,animation});
+   el.src=data.url;decodeAsset(el,tile);const animation=rotateGear(el,f);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:f,animation});schedule();
   });tile.releases.push(free);
  }
  // The chain follows the external tangents and wraps the pitch circles.
@@ -141,8 +141,9 @@ export function createClockworkCompositor(){
    for(const f of data.fans||[])addFan(tile,f,priority);
    // Give one foreground drive a fixed bearing. The existing pipe tile
    // still passes in front of the rotor and its support.
-   const mounted=(data.gears||[]).find(g=>g.style>=3&&g.x>=0&&g.x<=width);
-   if(mounted){
+   const gears=data.gears||[];
+   const featured=gears.find(g=>g.style>=3&&g.x>=0&&g.x<=width);
+   for(const mounted of gears.filter(g=>g.mounted||g===featured)){
     const bearing=make('div','clockwork-bearing-mount');
     bearing.style.left=px(mounted.x);bearing.style.top=px(mounted.y);
     bearing.style.width=px(mounted.n*2.3*mounted.scale*.82);
@@ -190,6 +191,7 @@ export function createClockworkCompositor(){
    return 'M'+(l+k)+' '+t+' H'+(r-k)+' Q'+r+' '+t+' '+r+' '+(t+k)+' V'+(b-k)+' Q'+r+' '+b+' '+(r-k)+' '+b+' H'+(l+k)+' Q'+l+' '+b+' '+l+' '+(b-k)+' V'+(t+k)+' Q'+l+' '+t+' '+(l+k)+' '+t+' Z';
   }).join(' ');
   if(v.mask!==mask){v.mask=mask;v.root.style.clipPath=mask?'path("'+mask+'")':'inset(100%)';}
+  const exposed=items.filter(i=>i.top+i.height>sy&&i.top<sy+h);
   const nearby=[...items,...warmItems].filter(i=>i.top+i.height>=sy-h*.45&&i.top<=sy+h*1.45);
   for(const p of v.planes){
    p.el.style.left='0px';p.el.style.top='0px';p.el.style.width=px(width);
@@ -205,10 +207,21 @@ export function createClockworkCompositor(){
    // Offscreen tiles may be cached but do not need moving compositor layers.
    for(const [i,t] of p.tiles){
     const top=i*SPAN+offset-sy,bottom=top+SPAN;
-    const active=items.length>0&&(p.layer===-2?bottom>=-1500&&top<=h+1500:bottom>=-240&&top<=h+240);
-    if(t.active===active)continue;t.active=active;t.node.classList.toggle('clockwork-tile-idle',!active);
-    for(const a of t.animations){if(!a.animation)continue;if(active){a.animation.play();a.animation.startTime=epoch;}else a.animation.pause();}
-    for(const a of t.extraAnimations){if(active){a.play();a.startTime=epoch;}else a.pause();}
+    const active=exposed.length>0&&(p.layer===-2?bottom>=-1500&&top<=h+1500:bottom>=-240&&top<=h+240);
+    if(t.active!==active){
+     t.active=active;t.node.classList.toggle('clockwork-tile-idle',!active);
+     for(const a of t.extraAnimations){if(active){a.play();a.startTime=epoch;}else a.pause();}
+    }
+    for(const a of t.animations){
+     if(!a.animation)continue;
+     const g=a.gear,r=(g.radius??(g.n*2.3+24)*g.scale)+32;
+     const cy=i*SPAN+offset+g.y;
+     // A little overscan keeps a rotor moving as it enters an opening.
+     const visible=active&&exposed.some(q=>g.x+r>q.left&&g.x-r<q.left+q.width
+      &&cy+r>Math.max(q.top,sy)-100&&cy-r<Math.min(q.top+q.height,sy+h)+100);
+     if(visible===(a.animation.playState==='running'))continue;
+     if(visible){a.animation.play();a.animation.startTime=epoch;}else a.animation.pause();
+    }
    }
   }
   updateTransforms();trim();

@@ -1,10 +1,10 @@
-import {mountMechanism} from './clockwork-mechanisms.js?v=1';
+import {mountMechanism} from './clockwork-mechanisms.js?v=2';
 
 /* Continuous virtual clockwork world. Baked 3D assets, CSS compositing only
    during scrolling. All apertures use the same document-space tile registry. */
 const SPAN=900,TAU=Math.PI*2;
-const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.20},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
-const WORLD_URL=new URL('./clockwork-interior.js?v=20',import.meta.url).href;
+const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.075},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
+const WORLD_URL=new URL('./clockwork-interior.js?v=21',import.meta.url).href;
 const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style+':'+(g.large?'large':'normal');
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
@@ -89,8 +89,18 @@ export function createClockworkCompositor(){
   tile.rotors.push(rotor);
   return rotor;
  }
+ function visibleMechanism(rect,plane,index,spec,sy,h,pad=0){
+  const top=Math.max(rect.top,sy),bottom=Math.min(rect.top+rect.height,sy+h);
+  if(top>=bottom)return false;
+  const cy=index*SPAN+(1-plane.speed)*sy+spec.y;
+  return spec.x+spec.width/2>rect.left&&spec.x-spec.width/2<rect.left+rect.width
+   &&cy+spec.height/2>top-pad&&cy-spec.height/2<bottom+pad;
+ }
+ function drivesMechanism(g,spec){return spec&&g.x===spec.hostX&&g.y===spec.hostY;}
  function rotorPriority(tile,g,targets=[...items,...warmItems],sy=scrollY,h=innerHeight){
-  return targets.some(rect=>visibleRotor(rect,tile.plane,tile.index,g,sy,h))?.3:2;
+  const spec=tile.mechanism?.spec,host=drivesMechanism(g,spec);
+  return targets.some(rect=>visibleRotor(rect,tile.plane,tile.index,g,sy,h)
+   ||(host&&visibleMechanism(rect,tile.plane,tile.index,spec,sy,h)))?.3:2;
  }
  function addGear(tile,g){
   const el=make('img','clockwork-gear'+(g.large?' clockwork-gear-large':''));el.alt='';el.decoding='async';el.draggable=false;el.style.left=px(g.x);el.style.top=px(g.y);
@@ -150,7 +160,7 @@ export function createClockworkCompositor(){
   tile.node.append(source);
  }
  function decodeAsset(img,record){
-  const finish=()=>{record.state='ready';};
+  const finish=()=>{record.state='ready';schedule();};
   const fail=()=>{record.state='failed';};
   if(img.decode)img.decode().then(finish,fail);
   else if(img.complete)(img.naturalWidth?finish:fail)();
@@ -183,11 +193,7 @@ export function createClockworkCompositor(){
    for(const g of data.sparks||[]){if(g.x>=0&&g.x<=width)addSparks(tile,g);}
    for(const lamp of data.lamps||[]){if(lamp.x+85<plane.view.item.left||lamp.x-85>plane.view.item.left+plane.view.item.width)continue;const e=make('i','clockwork-lamp-halo');e.style.left=px(lamp.x);e.style.top=px(lamp.y);e.style.animationDelay=(-lamp.phase)+'s';node.append(e);}
    for(const steam of data.steam||[]){if(steam.x+75<plane.view.item.left||steam.x-75>plane.view.item.left+plane.view.item.width)continue;for(let k=0;k<3;k++){const e=make('i','clockwork-steam');e.style.left=px(steam.x);e.style.top=px(steam.y);e.style.animationDelay=(-steam.phase-k*1.7)+'s';node.append(e);}}
-   if(data.mechanism){
-    const spec=data.mechanism;
-    tile.mechanism={spec,animations:mountMechanism(node,spec,light,`clockwork-${plane.layer}-${index}`),active:false};
-    schedule();
-   }
+   if(data.mechanism){tile.mechanism={spec:data.mechanism,animations:null,active:false};schedule();}
   });tile.releases.push(free);
  }
  function unmount(plane,index){const t=plane.tiles.get(index);if(!t)return;t.alive=false;for(const a of t.animations)a.animation?.cancel();for(const a of t.mechanism?.animations||[])a.cancel();t.releases.forEach(f=>f());t.node.remove();plane.tiles.delete(index);}
@@ -261,9 +267,11 @@ export function createClockworkCompositor(){
     }
     const mechanism=t.mechanism;
     if(mechanism){
-     const {x,y,width,height}=mechanism.spec,cy=i*SPAN+offset+y;
-     const moving=motion&&active&&exposed.some(q=>x+width/2>q.left&&x-width/2<q.left+q.width
-      &&cy+height/2>Math.max(q.top,sy)-100&&cy-height/2<Math.min(q.top+q.height,sy+h)+100);
+     const {spec}=mechanism;
+     if(!mechanism.animations&&t.rotors.some(r=>drivesMechanism(r.g,spec)&&r.state==='ready')){
+      mechanism.animations=mountMechanism(t.node,spec,light,`clockwork-${p.layer}-${i}`);
+     }
+     const moving=!!mechanism.animations&&motion&&active&&exposed.some(q=>visibleMechanism(q,p,i,spec,sy,h,100));
      if(moving!==mechanism.active){
       mechanism.active=moving;
       for(const a of mechanism.animations){
@@ -313,11 +321,10 @@ export function createClockworkCompositor(){
     const tile=p.tiles.get(i);
     if(tile?.picture.state==='failed')return 'failed';
     if(tile?.picture.state!=='ready')loading=true;
-    const spec=tile?.mechanism?.spec;
-    if(spec){
-     const cy=i*SPAN+offset+spec.y;
-     if(spec.x+spec.width/2>rect.left&&spec.x-spec.width/2<rect.left+rect.width
-      &&cy+spec.height/2>top&&cy-spec.height/2<bottom)hasMachinery=true;
+    const mechanism=tile?.mechanism;
+    if(mechanism&&visibleMechanism(rect,p,i,mechanism.spec,sy,innerHeight)){
+     if(mechanism.animations)hasMachinery=true;
+     else if(tile.rotors.some(r=>drivesMechanism(r.g,mechanism.spec)&&r.state!=='failed'))pendingRotor=true;
     }
     for(const rotor of tile?.rotors||[]){
      if(!visibleRotor(rect,p,i,rotor.g,sy,innerHeight))continue;

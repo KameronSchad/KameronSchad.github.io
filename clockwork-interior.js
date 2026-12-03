@@ -1,6 +1,6 @@
 /* Lazy-loaded, perspective-rendered clockwork chamber. Original procedural geometry. */
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import {mechanismSize} from './clockwork-mechanisms.js?v=1';
+import {beltVariantCount,mechanismPorts,mechanismSize} from './clockwork-mechanisms.js?v=2';
 const PI=Math.PI,TAU=2*PI;
 function random(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 // All distances in the bake layout are in tile-space pixels.
@@ -262,13 +262,7 @@ export function createClockwork(options={}){
  function tileLayout(w,index,layer){
   const R=random((worldSeed^Math.imul(index+12345,971)^Math.imul(layer+7,13131))|0),G=[],steam=[],lamps=[],chains=[],sparks=[],fans=[];
   if(layer===-1){
-   // Rare ventilation shafts in the furthest wall, independently seeded
-   // so their presence never alters existing gear or pipe layouts.
-   const F=random((worldSeed^Math.imul(index+8731,59243)^0x7b901d)|0);
-   if(F()<.16){
-    const radius=Math.min(235,w*.30,135+F()*105),x=radius+15+F()*Math.max(0,w-2*radius-30),y=radius+30+F()*(BAKE_SPAN-2*radius-60);
-    fans.push({x,y,radius,phase:F()*TAU,speed:(F()<.5?-1:1)*TAU/(2100+F()*3800)});
-   }
+   fans.push(...rearFans(w,index));
    return {gears:G,steam,lamps,chains,sparks,fans,random:R};
   }
   const module=BAKE_MODULE,scale=layer===-2?.49:[.68,.86,1.03][layer];
@@ -290,16 +284,22 @@ export function createClockwork(options={}){
     if(!giant)continue;
     const start=G.length;
     addTrain(giant.x,giant.y, [144,24],giant.angle,giant.phase,TAU/600000,2,giant.scale);
-    const wheels=G.splice(start);
+    const wheels=G.splice(start),ducts=[];
+    for(let j=owner-2;j<=owner+2;j++){
+     ducts.push(...rearFans(w,j).map(f=>({...f,y:f.y+(j-owner)*BAKE_SPAN})));
+    }
+    if(wheels.some(g=>ducts.some(f=>Math.hypot(g.x-f.x,g.y-f.y)<=footprint(g)+f.radius+10)))continue;
     if(owner===index)G.push(...wheels.map(g=>({...g,large:true})));
     reserved.push(...wheels.map(g=>({...g,y:g.y+(owner-index)*BAKE_SPAN})));
    }
+   const ducts=rearFans(w,index);
    const count=Math.max(2,Math.min(4,Math.floor(w/380)));
    for(let i=0;i<count;i++){
     const start=G.length;
     addTrain((i+.3+R()*.4)*w/count,160+R()*580,[42,18],R()*TAU,R()*TAU,.000037+R()*.00003,i,scale);
     const trial=G.splice(start);
     if(trial.every(g=>g.y-footprint(g)>6&&g.y+footprint(g)<BAKE_SPAN-6
+     &&ducts.every(f=>Math.hypot(g.x-f.x,g.y-f.y)>footprint(g)+f.radius+10)
      &&G.every(h=>disjoint(g,h))&&reserved.every(h=>disjoint(g,h))))G.push(...trial);
    }
    return {gears:G,steam,lamps,chains,sparks,fans,random:R};
@@ -314,15 +314,10 @@ export function createClockwork(options={}){
   const shift=index%2!==0?BAKE_SPAN:0;
   const driveSegment=crossDrive&&[crossDrive.chain.x,crossDrive.chain.y-shift,crossDrive.chain.x2,crossDrive.chain.y2-shift];
   const driveRadius=crossDrive&&Math.max(crossDrive.chain.r1,crossDrive.chain.r2)+12;
-  // The serpentine belt needs one larger pocket. Plan its footprint
-  // alongside the cross-seam chain before adding smaller gear trains.
-  const belt=layer===1?fitMechanism(w,index,layer,[],driveSegment?
-   obstacles.concat({segment:driveSegment,radius:driveRadius}):obstacles,footprint):null;
   function fits(gs){
    return gs.every(g=>{
     const r=footprint(g);
     return g.x>=-r*.15&&g.x<=w+r*.15&&g.y-r>=8&&g.y+r<=BAKE_SPAN-8
-     &&(!belt||distanceToMechanism(g,belt)>r+7)
      &&(!driveSegment||distanceToSegment(g.x,g.y,...driveSegment)>r+driveRadius)
      &&obstacles.every(o=>distanceToSegment(g.x,g.y,...o.segment)>r+o.radius+8)
      &&chains.every(c=>distanceToSegment(g.x,g.y,c.x,c.y,c.x2,c.y2)>r+Math.max(c.r1,c.r2)+10)
@@ -359,7 +354,7 @@ export function createClockwork(options={}){
   if(crossDrive&&index%2===0){G.push(...crossDrive.gears);chains.push(crossDrive.chain);}
   const hardware=obstacles.concat(chains.map(c=>({segment:[c.x,c.y,c.x2,c.y2],radius:Math.max(c.r1,c.r2)+8})));
   if(driveSegment)hardware.push({segment:driveSegment,radius:driveRadius});
-  const mechanism=layer===1?belt:fitMechanism(w,index,layer,G,hardware,footprint);
+  const mechanism=fitMechanism(w,index,layer,G,hardware,footprint,plumbing.pipes);
   return {gears:G,steam,lamps,chains,sparks,fans,random:R,plumbing,mechanism};
  }
 
@@ -367,27 +362,62 @@ export function createClockwork(options={}){
   return Math.hypot(Math.max(Math.abs(g.x-x)-width/2,0),Math.max(Math.abs(g.y-y)-height/2,0));
  }
 
- function fitMechanism(w,index,layer,gears,hardware,footprint){
+ function rearFans(w,index){
+  const R=random((worldSeed^Math.imul(index+8731,59243)^0x7b901d)|0);
+  if(R()>=.16)return [];
+  const radius=Math.min(235,w*.30,135+R()*105);
+  const x=radius+15+R()*Math.max(0,w-2*radius-30),y=radius+30+R()*(BAKE_SPAN-2*radius-60);
+  return [{x,y,radius,phase:R()*TAU,speed:(R()<.5?-1:1)*TAU/(2100+R()*3800)}];
+ }
+
+ function fitMechanism(w,index,layer,gears,hardware,footprint,pipes){
   const kind=['escapement','belt','cylinder'][layer];
-  if(!kind)return null;
+  if(!kind||!gears.length)return null;
   const R=random((worldSeed^Math.imul(index+8561,88117)^Math.imul(layer+29,41863))|0);
-  const scale=Math.min(kind==='belt'?1.05:1.18,Math.max(.63,w/1170))*(.86+R()*.18);
+  const nominalScale=Math.min(kind==='belt'?1.05:1.13,Math.max(.64,w/1170))*(.90+R()*.17);
   const [nominalWidth,nominalHeight]=mechanismSize[kind];
-  const width=nominalWidth*scale,height=nominalHeight*scale,margin=11;
-  if(width+margin*2>=w)return null;
-  for(let trial=0;trial<32;trial++){
-   const x=width/2+margin+R()*(w-width-margin*2);
-   const y=height/2+margin+R()*(BAKE_SPAN-height-margin*2);
-   const l=x-width/2,r=x+width/2,t=y-height/2,b=y+height/2;
-   if(gears.some(g=>distanceToMechanism(g,{x,y,width,height})<footprint(g)+7))continue;
-   const sides=[[l,t,r,t],[r,t,r,b],[r,b,l,b],[l,b,l,t]];
-   if(hardware.some(({segment,radius})=>{
-    const [px,py]=segment;
-    return (px>=l&&px<=r&&py>=t&&py<=b)||sides.some(side=>segmentClearance(side,segment)<radius+7);
-   }))continue;
-   return {kind,x,y,width,height,phase:R()*360,mirrored:R()<.5};
+  const margin=9,firstVariant=Math.floor(R()*beltVariantCount),firstGear=Math.floor(R()*gears.length);
+  const firstMirror=R()<.5,shape=Math.floor(R()*65536);
+  const drives=kind==='cylinder'?[...gears].sort((a,b)=>Math.abs(b.speed)-Math.abs(a.speed)):gears;
+  let unplumbed=null;
+  for(const size of [1,.84,.72]){
+   const scale=size*nominalScale,width=nominalWidth*scale,height=nominalHeight*scale;
+   if(width+2*margin>=w)continue;
+   for(let j=0;j<(kind==='belt'?beltVariantCount:1);j++){
+    const variant=(firstVariant+j)%beltVariantCount;
+    for(let k=0;k<gears.length;k++){
+     const host=drives[kind==='cylinder'?k:(k+firstGear)%drives.length];
+     if(host.n<(kind==='cylinder'?18:24)||host.y>BAKE_SPAN||host.large||host.mounted)continue;
+     for(const mirrored of [firstMirror,!firstMirror])for(const port of mechanismPorts(kind,variant,shape)){
+      if(kind==='belt'&&port.r*scale>footprint(host)*.90)continue;
+      const localX=mirrored?nominalWidth-port.x:port.x;
+      const x=host.x+(nominalWidth/2-localX)*scale,y=host.y+(nominalHeight/2-port.y)*scale;
+      const l=x-width/2,r=x+width/2,t=y-height/2,b=y+height/2;
+      if(l<margin||r>w-margin||t<margin||b>BAKE_SPAN-margin)continue;
+      if(gears.some(g=>g!==host&&distanceToMechanism(g,{x,y,width,height})<footprint(g)+5))continue;
+      const sides=[[l,t,r,t],[r,t,r,b],[r,b,l,b],[l,b,l,t]];
+      if(hardware.some(({segment,radius})=>{
+       const [px,py]=segment;
+       return (px>=l&&px<=r&&py>=t&&py<=b)||sides.some(side=>segmentClearance(side,segment)<radius+5);
+      }))continue;
+      const spec={kind,x,y,width,height,variant,shape,port:port.index,phase:host.phase*180/PI,speed:host.speed,hostX:host.x,hostY:host.y,mirrored};
+      if(kind!=='cylinder')return spec;
+      const inlet=l+(mirrored?nominalWidth-3:3)*scale,py=t+70*scale,direction=mirrored?1:-1;
+      const endpoints=pipes.flatMap(pipe=>pipe.points.slice(1).flatMap(([px,by],i)=>{
+       const [ax,ay]=pipe.points[i];
+       return ax===px&&py>ay+26&&py<by-26&&(px-inlet)*direction>0?[[px,py]]:[];
+      })).sort((a,b)=>Math.abs(a[0]-inlet)-Math.abs(b[0]-inlet));
+      const portEnd=endpoints.find(([px,fy])=>Math.abs(px-inlet)<=Math.min(235,230*scale)
+       &&gears.every(g=>distanceToSegment(g.x,g.y,inlet,py,px,fy)>footprint(g)+9)
+       &&hardware.every(o=>distanceToSegment(px,fy,...o.segment)<1||
+        segmentClearance([inlet,py,px,fy],o.segment)>o.radius+7));
+      if(portEnd)return {...spec,feed:[inlet,py,...portEnd],pipeRadius:Math.max(3,4*scale)};
+      unplumbed??=spec;
+     }
+    }
+   }
   }
-  return null;
+  return unplumbed;
  }
 
  function seamDrive(w,block,module){
@@ -544,6 +574,10 @@ export function createClockwork(options={}){
      relief(group,{branchX:x,branchY:y+125,z:0,r},fixture.phase,fx);
      layout.steam.push({x:fixture.x,y:fixture.y-68,phase:fixture.phase});
     }
+   }
+   if(layout.mechanism?.feed){
+    const [x1,y1,x2,y2]=layout.mechanism.feed;
+    tube(group,[[x1-w/2,-y1,0],[x2-w/2,-y2,0]],layout.mechanism.pipeRadius,copper,false);
    }
    for(const item of moving){if(item.parent!==group)continue;if(item.vapor){item.group.visible=false;}else if(item.osc)item.group.rotation.z=item.phase*.25;}
   }

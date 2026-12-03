@@ -2,7 +2,7 @@
    share the compositor's clock and are paused together offscreen. */
 export const mechanismSize={
  belt:[262,218],
- cylinder:[244,148],
+ cylinder:[312,148],
  escapement:[184,206]
 };
 const TAU=2*Math.PI;
@@ -33,9 +33,9 @@ function palette(svg,id,light){
   return `url(#${key})`;
  }
  return {
-  iron:metal('iron',[[0,'#625b50'],[.38,'#363430'],[.64,'#272624'],[1,'#181613']]),
-  brass:metal('brass',[[0,light?'#ac8a5d':'#927146'],[.32,'#695338'],[.49,'#a18151'],[.64,'#624831'],[1,'#37281d']]),
-  shaft:metal('shaft',[[0,'#4c4941'],[.38,'#b1a890'],[.57,'#777367'],[1,'#363530']])
+  iron:metal('iron',[[0,'#49423a'],[.38,'#2a2521'],[.64,'#1d1a18'],[1,'#141210']]),
+  brass:metal('brass',[[0,light?'#765941':'#654b36'],[.32,'#483326'],[.49,'#704f37'],[.64,'#49331f'],[1,'#292018']]),
+  shaft:metal('shaft',[[0,'#423b33'],[.38,'#756958'],[.57,'#574f43'],[1,'#28231e']])
  };
 }
 
@@ -86,11 +86,26 @@ function wheel(parent,x,y,r,paint,type){
  return group;
 }
 
-export const beltPulleys=[
- {x:49,y:50,r:28,side:1},{x:207,y:53,r:34,side:1},
- {x:195,y:155,r:30,side:1},{x:118,y:125,r:18,side:-1},
- {x:48,y:166,r:25,side:1}
+const beltLayouts=[
+ [[49,50,28,1],[207,53,34,1],[195,155,30,1],[118,125,18,-1],[48,166,25,1]],
+ [[45,53,26,1],[211,51,32,1],[185,172,24,1],[96,110,18,-1]],
+ [[48,48,27,1],[207,43,28,1],[178,101,16,-1],[210,161,26,1],[61,170,27,1],[82,108,17,-1]],
+ [[47,54,24,1],[161,37,25,1],[216,111,25,1],[162,110,15,-1],[163,176,23,1],[45,151,26,1]]
 ];
+
+export const beltVariantCount=beltLayouts.length;
+export function beltPulleys(variant,shape=0){
+ const horizontal=.91+(shape&255)/255*.13,vertical=.90+((shape>>>8)&255)/255*.14;
+ return beltLayouts[variant].map(([x,y,r,side])=>({
+  x:131+(x-131)*horizontal,y:109+(y-109)*vertical,r,side
+ }));
+}
+
+export function mechanismPorts(kind,variant,shape=0){
+ if(kind==='belt')return beltPulleys(variant,shape).map((p,i)=>({...p,index:i})).filter(p=>p.side===1);
+ if(kind==='cylinder')return [{x:239,y:73,index:0}];
+ return [{x:41,y:105,index:0}];
+}
 
 // Signed common tangents. The idler contacts the back of the same belt.
 export function beltRoute(pulleys){
@@ -115,27 +130,31 @@ export function beltRoute(pulleys){
  return {d,length,tangents,arcs};
 }
 
-function belt(svg,paint,phase){
- const pulleys=beltPulleys;
- const route=beltRoute(pulleys);
- const velocity=.048; // CSS pixels per millisecond in the unscaled artwork.
+function belt(svg,paint,spec){
+ const pulleys=beltPulleys(spec.variant,spec.shape),drive=pulleys[spec.port],route=beltRoute(pulleys);
+ const axisSign=spec.mirrored?-1:1,dir=Math.sign(spec.speed)*axisSign;
+ const velocity=Math.abs(spec.speed)*drive.r;
  const animations=[];
- path(svg,'M49 50L207 53L195 155L48 166M118 125L72 59','none','#201d18',15);
- path(svg,'M49 50L207 53L195 155L48 166M118 125L72 59','none','#4e4131',5);
- for(const p of pulleys)support(svg,p.x,p.y,p.r*.63,paint,8);
+ const fixed=pulleys.map(p=>`${p.x} ${p.y}`).join(' L');
+ path(svg,'M'+fixed+' Z','none','#1e1916',12);
+ path(svg,'M'+fixed+' Z','none','#3b3026',3);
+ for(const p of pulleys){
+  if(p===drive)circle(svg,p.x,p.y,p.r*.69,paint.iron,'#42342a',2);
+  else support(svg,p.x,p.y,p.r*.63,paint,8);
+ }
  for(const p of pulleys){
   const g=wheel(svg,p.x,p.y,p.r-2,paint,p.side<0?'idler':'drive');
-  animations.push(motion(g,[{transform:turn(phase)},{transform:turn(phase+360*p.side)}],TAU*p.r/velocity));
+  const phase=p===drive?spec.phase*axisSign:0;
+  animations.push(motion(g,[{transform:turn(phase)},{transform:turn(phase+dir*360*p.side)}],TAU*p.r/velocity));
  }
- path(svg,route.d,'none','#18110d',12);
- path(svg,route.d,'none','#523b26',8);
- path(svg,route.d,'none','#a27b445e',5);
- // One flush pitch around the complete loop keeps the seam from jumping.
+ path(svg,route.d,'none','#130e0a',12);
+ path(svg,route.d,'none','#3b291e',8);
+ path(svg,route.d,'none','#73543761',5);
  const pitch=route.length/Math.round(route.length/8);
- const treads=path(svg,route.d,'none','#d1a37380',2);
+ const treads=path(svg,route.d,'none','#ad83596f',2);
  treads.setAttribute('stroke-dasharray',`${pitch*.30} ${pitch*.70}`);
  if(treads.animate){
-  const travel=treads.animate([{strokeDashoffset:'0px'},{strokeDashoffset:`${-pitch}px`}],{duration:pitch/velocity,iterations:Infinity});
+  const travel=treads.animate([{strokeDashoffset:'0px'},{strokeDashoffset:`${-pitch*dir}px`}],{duration:pitch/velocity,iterations:Infinity});
   travel.pause();travel.currentTime=0;animations.push(travel);
  }
  return animations;
@@ -146,15 +165,32 @@ export function cylinderPose(angle){
  return {pin,angle:Math.atan2(pin[1]-78,pin[0]-39),length:Math.hypot(pin[0]-39,pin[1]-78)};
 }
 
-function cylinder(svg,paint,phase){
- const w=[171,73],pivot=[39,78],period=6400;
+function cylinder(svg,paint,spec){
+ const assembly=draw(svg,'g',{transform:'translate(68 0)'});
+ const w=[171,73],pivot=[39,78],axisSign=spec.mirrored?-1:1;
+ const phase=spec.phase*axisSign,dir=Math.sign(spec.speed)*axisSign,period=TAU/Math.abs(spec.speed);
+ // The mounted feed pump is plumbed into the cylinder's fixed trunnion.
+ block(svg,9,96,59,21,paint.iron,'#382a21',4);
+ block(svg,17,55,38,47,paint.brass,'#2c211a',5);
+ block(svg,13,84,46,12,paint.iron);
+ const inlet=spec.feed?'M3 70H20':'M19 101H14Q8 101 8 94V77Q8 70 15 70H20';
+ const pipe=inlet+'M55 70H61Q70 70 70 61V47H77';
+ path(svg,pipe,'none','#4e3024',9);
+ path(svg,pipe,'none','#70432f',4);
+ if(!spec.feed)block(svg,12,96,13,10,paint.brass);
+ const plunger=draw(svg,'g');
+ path(plunger,'M36 67V42','none',paint.shaft,7);
+ block(plunger,23,40,26,8,paint.iron);
+ block(svg,12,62,48,21,paint.iron,'#443327',3);
+ bolt(svg,21,74);bolt(svg,50,74);
+ svg=assembly;
  block(svg,26,111,171,16,paint.iron,'#504438',4);
  path(svg,'M39 78L52 116M171 73L155 116','none',paint.iron,17);
  path(svg,'M5 47H25Q39 47 39 61V78','none','#251914',12);
  path(svg,'M5 47H25Q39 47 39 61V78','none','#896148',6);
  block(svg,2,39,9,16,paint.brass,'#39271c',2);
- support(svg,...w,26,paint);
- const flywheel=wheel(svg,...w,53,paint,'drive');
+ // A shallow collar joins the crank to the existing gear beneath it.
+ circle(svg,...w,13,paint.shaft,'#28211a',2);
  const crank=rotatePart(draw(svg,'g'),w);
  path(crank,'M171 73H194','none',paint.brass,15);
  circle(crank,171,73,9,paint.shaft);
@@ -164,19 +200,20 @@ function cylinder(svg,paint,phase){
  path(rod,'M43 78H126','none',paint.shaft,6);
  circle(rod,126,78,6.4,paint.shaft);
  block(oscillating,40,63,87,30,paint.brass,'#38291f',8);
- block(oscillating,49,65,63,7,'#c19c5b63','none',3);
+ block(oscillating,49,65,63,7,'#936c4d54','none',3);
  block(oscillating,116,61,10,34,paint.iron,'#44372a',3);
  circle(svg,...pivot,10,paint.iron,'#847056',2);
  bolt(svg,...pivot,4);
- const angles=[],strokes=[];
+ const angles=[],strokes=[],pump=[];
  for(let i=0;i<=48;i++){
-  const pose=cylinderPose((phase+i*360/48)*Math.PI/180);
+  const pose=cylinderPose((phase+dir*i*360/48)*Math.PI/180);
   angles.push({transform:turn(degrees(pose.angle))});
   strokes.push({transform:translate(pivot[0]+pose.length-126)});
+  pump.push({transform:translate(0,5+5*Math.sin((phase+dir*i*360/48)*Math.PI/180))});
  }
- const spinning=[{transform:turn(phase)},{transform:turn(phase+360)}];
- return [motion(flywheel,spinning,period),motion(crank,spinning,period),
-  motion(oscillating,angles,period),motion(rod,strokes,period)];
+ const spinning=[{transform:turn(phase)},{transform:turn(phase+dir*360)}];
+ return [motion(crank,spinning,period),motion(oscillating,angles,period),
+  motion(rod,strokes,period),motion(plunger,pump,period)];
 }
 
 const ESCAPE_TEETH=24,ESCAPE_PITCH=360/ESCAPE_TEETH,ESCAPE_SWING=6.5;
@@ -189,28 +226,37 @@ function toothRing(x,y,n,root,tip){
  return 'M'+points.join(' L')+' Z';
 }
 
-function escapement(svg,paint){
- const x=91,y=98,r=46,pivot=[91,33],palletX=37,palletY=30;
+function escapement(svg,paint,spec){
+ const x=106,y=98,r=38,pivot=[106,46],palletX=30,palletY=24;
+ const winder=rotatePart(draw(svg,'g'),[41,105]);
+ circle(winder,41,105,15,paint.iron,'#63513e',2);
+ path(winder,'M41 105L51 105','none',paint.brass,3);
+ circle(winder,41,105,5,paint.shaft);
+ // The winding shaft feeds the spring barrel behind the escape wheel.
+ block(svg,52,97,38,10,paint.iron,'#4a3a2d',2);
+ circle(svg,86,102,13,paint.brass);
+ const shaftPhase=spec.phase*(spec.mirrored?-1:1);
+ const shaftDir=Math.sign(spec.speed)*(spec.mirrored?-1:1);
  path(svg,'M35 37H147M47 98H137M43 37V110M139 37V110','none','#211d18',13);
  path(svg,'M43 37V110M139 37V110','none','#595045',3);
  bolt(svg,43,39);bolt(svg,139,39);
  support(svg,x,y,22,paint);
  const pendulum=rotatePart(draw(svg,'g'),pivot);
- path(pendulum,'M91 34V174','none','#655440',4);
- circle(pendulum,91,170,17,paint.brass,'#29211a',2);
- circle(pendulum,91,170,13,'none','#a684574c',1);
- bolt(pendulum,91,170,3);
+ path(pendulum,'M106 46V174','none','#655440',4);
+ circle(pendulum,106,170,17,paint.brass,'#29211a',2);
+ circle(pendulum,106,170,13,'none','#a684574c',1);
+ bolt(pendulum,106,170,3);
  const escapeWheel=rotatePart(draw(svg,'g'),[x,y]);
- path(escapeWheel,toothRing(x,y,ESCAPE_TEETH,38,r),paint.brass,'#2c2118',1.2);
- circle(escapeWheel,x,y,33,'#201b16','#8a6d48',1);
+ path(escapeWheel,toothRing(x,y,ESCAPE_TEETH,31,r),paint.brass,'#2c2118',1.2);
+ circle(escapeWheel,x,y,27,'#201b16','#8a6d48',1);
  for(const a of [0,TAU/3,TAU*2/3])
-  path(escapeWheel,`M${x} ${y}L${x+33*Math.cos(a)} ${y+33*Math.sin(a)}`,'none',paint.brass,7);
+  path(escapeWheel,`M${x} ${y}L${x+27*Math.cos(a)} ${y+27*Math.sin(a)}`,'none',paint.brass,7);
  circle(escapeWheel,x,y,10,paint.shaft);bolt(escapeWheel,x,y,3.5);
  const anchor=rotatePart(draw(svg,'g'),pivot);
- const bow='M54 63Q68 48 91 33Q114 48 128 63';
+ const bow='M76 70Q88 58 106 46Q124 58 136 70';
  path(anchor,bow,'none','#261f17',10);
  path(anchor,bow,'none',paint.iron,7);
- path(anchor,'M54 63L51 67M128 63L131 67','none',paint.shaft,4);
+ path(anchor,'M76 70L73 73M136 70L139 73','none',paint.shaft,4);
  circle(svg,...pivot,8,paint.iron,'#9a7951',1.5);bolt(svg,...pivot,3);
  const beat=2700,bob=[];
  // The pendulum and pallets move together. The wheel advances one tooth
@@ -233,7 +279,8 @@ function escapement(svg,paint){
    {offset:start+.61*half,transform:turn(to)},
    {offset:(i+1)*half,transform:turn(to)});
  }
- return [motion(pendulum,bob,beat),motion(anchor,bob,beat),motion(escapeWheel,steps,beat*ESCAPE_TEETH)];
+ return [motion(pendulum,bob,beat),motion(anchor,bob,beat),motion(escapeWheel,steps,beat*ESCAPE_TEETH),
+  motion(winder,[{transform:turn(shaftPhase)},{transform:turn(shaftPhase+shaftDir*360)}],TAU/Math.abs(spec.speed))];
 }
 
 const builders={belt,cylinder,escapement};
@@ -245,5 +292,5 @@ export function mountMechanism(parent,spec,light,id){
  Object.assign(svg.style,{position:'absolute',zIndex:'2',pointerEvents:'none',
   left:`${spec.x-spec.width/2}px`,top:`${spec.y-spec.height/2}px`,width:`${spec.width}px`,
   height:`${spec.height}px`,overflow:'hidden',transform:spec.mirrored?'scaleX(-1)':''});
- return builders[spec.kind](svg,palette(svg,id,light),spec.phase).filter(Boolean);
+ return builders[spec.kind](svg,palette(svg,id,light),spec).filter(Boolean);
 }

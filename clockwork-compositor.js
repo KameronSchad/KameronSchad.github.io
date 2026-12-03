@@ -27,7 +27,10 @@ export function createClockworkCompositor(){
   for(const v of views.values())clearView(v);for(const e of assets.values())if(e.data)URL.revokeObjectURL(e.data.url);assets.clear();
  }
  function finishAsset(m){
-  if(!inFlight||inFlight.key!==m.key)return;const e=assets.get(m.key);inFlight=null;
+  if(!inFlight||inFlight.key!==m.key)return;const job=inFlight,e=assets.get(m.key);inFlight=null;
+  if(m.type==='assetError'&&e?.refs&&job.message.type==='sprite'&&!job.retried){
+   job.retried=true;pending.set(job.key,job);pump();return;
+  }
   if(e){
    if(m.type==='assetError'){e.failed=true;for(const cb of e.listeners)cb(null);console.warn('Clockwork asset unavailable',m.message);}
    else{e.data={...m,url:URL.createObjectURL(m.blob)};delete e.data.blob;e.used=performance.now();for(const cb of e.listeners)cb(e.data);}
@@ -100,16 +103,30 @@ export function createClockworkCompositor(){
  function rotorPriority(tile,g,targets=[...items,...warmItems],sy=scrollY,h=innerHeight){
   const spec=tile.mechanism?.spec,host=drivesMechanism(g,spec);
   return targets.some(rect=>visibleRotor(rect,tile.plane,tile.index,g,sy,h)
-   ||(host&&visibleMechanism(rect,tile.plane,tile.index,spec,sy,h)))?.3:2;
+   ||(host&&visibleMechanism(rect,tile.plane,tile.index,spec,sy,h)))?.24:2;
  }
  function addGear(tile,g){
-  const el=make('img','clockwork-gear'+(g.large?' clockwork-gear-large':''));el.alt='';el.decoding='async';el.draggable=false;el.style.left=px(g.x);el.style.top=px(g.y);
+  const el=make('img','clockwork-gear'+(g.large?' clockwork-gear-large':''));el.alt='';el.decoding='async';el.draggable=false;
   const wrap=make('div','clockwork-gear-anchor');wrap.style.left=px(g.x);wrap.style.top=px(g.y);if(g.large)wrap.classList.add('clockwork-gear-anchor-large');
+  wrap.style.visibility='hidden';
   el.style.left='0';el.style.top='0';wrap.append(el);tile.node.append(wrap);
   const rotor=trackRotor(tile,g,spriteKey(g,tile.layer));
   const free=acquire(rotor.key,{type:'sprite',spec:{n:g.n,material:g.material,style:g.style,layer:tile.layer,large:!!g.large}},rotorPriority(tile,g),data=>{
-   if(!tile.alive)return;if(!data){rotor.state='failed';return;}const size=data.side*g.scale;wrap.style.width=px(size);wrap.style.height=px(size);wrap.style.marginLeft=px(-size/2);wrap.style.marginTop=px(-size/2);el.src=data.url;decodeAsset(el,rotor);
-   if(!tile.animations.some(a=>a.el===el)){const animation=rotateGear(el,g);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:g,animation});schedule();}
+   if(!tile.alive)return;if(!data){rotor.state='failed';return;}const size=data.side*g.scale;wrap.style.width=px(size);wrap.style.height=px(size);wrap.style.marginLeft=px(-size/2);wrap.style.marginTop=px(-size/2);el.src=data.url;
+   // The wheel and its bearing should enter the view on the same paint.
+   decodeAsset(el,rotor,()=>{
+    if(!tile.alive)return;
+    if(g.mounted||g.bearing){
+     const bearing=make('div','clockwork-bearing-mount');
+     bearing.style.left=px(g.x);bearing.style.top=px(g.y);
+     bearing.style.width=px(g.n*2.3*g.scale*.82);
+     tile.bearings.append(bearing);
+    }
+    const animation=rotateGear(el,g);
+    if(tile.active===false)animation?.pause();
+    tile.animations.push({el,gear:g,animation});
+    wrap.style.visibility='';
+   });
   });
   tile.releases.push(free);
  }
@@ -163,9 +180,9 @@ export function createClockworkCompositor(){
   }
   tile.node.append(source);
  }
- function decodeAsset(img,record){
-  const finish=()=>{record.state='ready';schedule();};
-  const fail=()=>{record.state='failed';};
+ function decodeAsset(img,record,onReady){
+  const finish=()=>{record.state='ready';onReady?.();schedule();};
+  const fail=()=>{record.state='failed';schedule();};
   if(img.decode)img.decode().then(finish,fail);
   else if(img.complete)(img.naturalWidth?finish:fail)();
   else{img.addEventListener('load',finish,{once:true});img.addEventListener('error',fail,{once:true});}
@@ -182,14 +199,8 @@ export function createClockworkCompositor(){
    const pipes=make('img','clockwork-pipe-tile');pipes.alt='';pipes.draggable=false;pipes.decoding='async';pipes.src=data.url;
    node.append(pipes);decodeAsset(pipes,tile.picture);
    for(const f of data.fans||[])addFan(tile,f);
-   // Fixed bearing blocks show where the input shafts are bolted down.
-   const gears=data.gears||[];
-   for(const mounted of gears.filter(g=>g.mounted||g.bearing)){
-    const bearing=make('div','clockwork-bearing-mount');
-    bearing.style.left=px(mounted.x);bearing.style.top=px(mounted.y);
-    bearing.style.width=px(mounted.n*2.3*mounted.scale*.82);
-    node.append(bearing);
-   }
+   // Keep every bearing behind this tile's wheels even if sprites finish out of order.
+   tile.bearings=make('div');node.append(tile.bearings);
    for(const g of data.gears||[]){const radius=(g.n*4.6/2+24)*g.scale;if(g.x+radius>=0&&g.x-radius<=width)addGear(tile,g);}
    for(const g of data.chains||[]){if(Math.min(g.x-g.r1,g.x2-g.r2)<=plane.view.item.left+plane.view.item.width&&Math.max(g.x+g.r1,g.x2+g.r2)>=plane.view.item.left)addChain(tile,g);}
    for(const g of data.sparks||[]){if(g.x>=0&&g.x<=width)addSparks(tile,g);}
@@ -309,8 +320,11 @@ export function createClockworkCompositor(){
   }
   // For a cold bulk reveal, paint a visible gear in each opening before
   // completing the long tail of cosmetic sprites across the tiles.
-  for(const [rect,{key}] of firstRotor)if(!coveredWarm.has(rect))spritePriority.set(key,.26);
-  for(const [key,priority] of spritePriority)pending.get(key).priority=priority;
+  for(const [rect,{key}] of firstRotor)if(!coveredWarm.has(rect))spritePriority.set(key,.20);
+  for(const [key,priority] of spritePriority){
+   const job=pending.get(key);
+   if(job)job.priority=priority;
+  }
   updateTransforms();trim();
  }
  let items=[],warmItems=[],scheduled=false;

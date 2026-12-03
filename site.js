@@ -230,7 +230,7 @@ body{font-size:15px;line-height:1.57}
     revealStatus=document.createElement('p');revealStatus.className='mechanical-restore mechanical-reveal-status';revealStatus.setAttribute('role','status');revealStatus.hidden=true;document.body.append(revealStatus);
    }
    if(!chamber&&!chamberLoading&&!chamberFailed){
-    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=22',script?script.src:location.href);
+    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=23',script?script.src:location.href);
     import(url.href).then(m=>{chamber=m.createClockworkCompositor();requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork compositor unavailable',e);}).finally(()=>{chamberLoading=false;});
    }
   }

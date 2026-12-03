@@ -173,8 +173,45 @@ export function createClockwork(options={}){
   // Render large wheels at their actual display scale, not a magnified 950px sprite.
   const giant=n===144||spec.large;const cv=bakeView(group,side,side,0,false,giant?Math.max(4.8,dpr):Math.max(1.4,dpr),giant?4096:2048);disposeBaked(group);return {canvas:cv,side,pitch:r};
  }
+ // Recessed axial exhaust fan. The fixed bellmouth and illuminated duct
+ // are baked into the rear plate; only the impeller rotates at runtime.
+ const fanGlowCanvas=makeCanvas();fanGlowCanvas.width=fanGlowCanvas.height=256;
+ const fg=fanGlowCanvas.getContext('2d'),gradient=fg.createRadialGradient(100,83,8,128,128,128);
+ gradient.addColorStop(0,'#9d7950');gradient.addColorStop(.35,'#66533e');gradient.addColorStop(.72,'#2c2923');gradient.addColorStop(1,'#10100f');fg.fillStyle=gradient;fg.fillRect(0,0,256,256);
+ const fanGlowTex=new T.CanvasTexture(fanGlowCanvas);fanGlowTex.colorSpace=T.SRGBColorSpace;
+ const ductLight=new T.MeshBasicMaterial({map:fanGlowTex}),ductMetal=iron.clone(),fanBladeMat=steel.clone();
+ ductMetal.color.set(0x59564e);ductMetal.roughness=.57;
+ fanBladeMat.color.set(0x77766c);fanBladeMat.roughness=.44;fanBladeMat.metalness=.72;
+ function fanHousing(parent,f,w){
+  const g=new T.Group(),r=f.radius;g.position.set(f.x-w/2,-f.y,0);parent.add(g);
+  const disk=new T.Mesh(new T.CircleGeometry(r*.83,64),ductLight);disk.position.z=0;g.add(disk);
+  // Wide flange, stepped intake ring and concentric dark interior lip.
+  function annulus(ro,ri,z,depth,mat){const shape=new T.Shape();shape.absarc(0,0,ro,0,TAU,false);const hole=new T.Path();hole.absarc(0,0,ri,0,TAU,true);shape.holes.push(hole);const m=new T.Mesh(new T.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelThickness:1.5,bevelSize:1.5,bevelSegments:2,curveSegments:48}),mat);m.position.z=z;g.add(m);}
+  annulus(r,r*.78,1,8,ductMetal);annulus(r*.86,r*.76,9,5,dark);annulus(r*.98,r*.94,10,2,bronze);
+  for(let k=0;k<12;k++){const a=k*TAU/12,b=new T.Mesh(new T.CylinderGeometry(r*.022,r*.022,4,6),bolt);b.rotation.x=PI/2;b.position.set(r*.915*Math.cos(a),r*.915*Math.sin(a),13);g.add(b);}
+ }
+ function makeFanSprite(dpr){
+  const g=new T.Group(),r=100;
+  const shape=new T.Shape();shape.moveTo(14,-7);shape.bezierCurveTo(39,-31,72,-38,92,-23);shape.bezierCurveTo(101,-14,98,5,84,16);shape.bezierCurveTo(58,18,32,15,14,7);shape.closePath();
+  const geo=new T.ExtrudeGeometry(shape,{depth:3,bevelEnabled:true,bevelThickness:.7,bevelSize:.7,bevelSegments:2,curveSegments:16});
+  const pos=geo.attributes.position;for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)+pos.getY(i)*.22+pos.getX(i)*.045);geo.computeVertexNormals();
+  for(let k=0;k<5;k++){const b=new T.Mesh(geo,fanBladeMat);b.rotation.z=k*TAU/5;g.add(b);}
+  cylinder(g,0,0,5,18,12,ductMetal);cylinder(g,0,0,13,11,6,bolt);
+  const cap=new T.Mesh(sphereGeo,ductMetal);cap.scale.set(8,8,3);cap.position.z=18;g.add(cap);
+  const cv=bakeView(g,216,216,0,false,Math.max(2.1,dpr));disposeBaked(g);return {canvas:cv,side:216,pitch:r};
+ }
  function tileLayout(w,index,layer){
-  const R=random((worldSeed^Math.imul(index+12345,971)^Math.imul(layer+7,13131))|0),G=[],steam=[],lamps=[],chains=[],sparks=[],W=w/2;if(layer===-1)return {gears:G,steam,lamps,chains,sparks,random:R};
+  const R=random((worldSeed^Math.imul(index+12345,971)^Math.imul(layer+7,13131))|0),G=[],steam=[],lamps=[],chains=[],sparks=[],fans=[],W=w/2;
+  if(layer===-1){
+   // Rare ventilation shafts in the furthest wall, independently seeded
+   // so their presence never alters existing gear or pipe layouts.
+   const F=random((worldSeed^Math.imul(index+8731,59243)^0x7b901d)|0);
+   if(F()<.16){
+    const radius=Math.min(235,w*.30,135+F()*105),x=radius+15+F()*Math.max(0,w-2*radius-30),y=radius+30+F()*(BAKE_SPAN-2*radius-60);
+    fans.push({x,y,radius,phase:F()*TAU,speed:(F()<.5?-1:1)*TAU/(2100+F()*3800)});
+   }
+   return {gears:G,steam,lamps,chains,sparks,fans,random:R};
+  }
   const module=BAKE_MODULE,scale=layer===-2?.49:[.68,.86,1.03][layer];
   const nOptions=[18,24,32,42,56];
   function addTrain(x,y,ns,ang,phase,speed,style=0,sc=scale){
@@ -199,7 +236,7 @@ export function createClockwork(options={}){
     const x=(i+.3+R()*.4)*w/Math.max(2,Math.min(4,Math.floor(w/380))),y=160+R()*580;
     addTrain(x,y,[42,18],R()*TAU,R()*TAU,.000037+R()*.00003,i,scale);
    }
-   return {gears:G,steam,lamps,chains,sparks,random:R};
+   return {gears:G,steam,lamps,chains,sparks,fans,random:R};
   }
   // Compose complete drive assemblies around staggered equipment bays.
   // Unrelated wheels on the same depth plane may not intersect. Meshing
@@ -232,7 +269,7 @@ export function createClockwork(options={}){
     const [g,h]=trial,frac=g.n/(g.n+h.n);sparks.push({x:g.x+(h.x-g.x)*frac,y:g.y+(h.y-g.y)*frac,period:15+R()*18,phase:R()*18,dir:R()<.5?-1:1});
    }
   }
-  return {gears:G,steam,lamps,chains,sparks,random:R};
+  return {gears:G,steam,lamps,chains,sparks,fans,random:R};
  }
  // Apply atmospheric depth once at bake time, not with layer opacity or
  // expensive live CSS filters. Preserve alpha exactly: solid metal remains
@@ -276,6 +313,7 @@ export function createClockwork(options={}){
      x+=pw;
     }
    }
+   for(const f of layout.fans)fanHousing(group,f,w);
   }else{
    // Each pipe enters and leaves its tile at the same lane and diameter.
    // Curved jogs, collars, connected gauges and real relief outlets.
@@ -294,9 +332,9 @@ export function createClockwork(options={}){
   }
   // Leave all animated gear surfaces out of the tile. They are shared sprites.
   const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer),.96);
-  disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,sparks:layout.sparks};
+  disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,sparks:layout.sparks,fans:layout.fans};
  }
- async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2,spec.n===144,true),.99),side,pitch};}
+ async function bakeSprite(spec,dpr){if(spec.kind==='fan'){const {canvas,side,pitch}=makeFanSprite(dpr);return {blob:await artworkBlob(gradeDepth(canvas,-2,false,true),.97),side,pitch};}const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2,spec.n===144,true),.99),side,pitch};}
 
  return {render,canvas:renderer.domElement,bakeTile,bakeSprite};
 }

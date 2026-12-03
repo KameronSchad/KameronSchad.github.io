@@ -2,7 +2,7 @@
    during scrolling. All apertures use the same document-space tile registry. */
 const SPAN=900,TAU=Math.PI*2;
 const PLANES=[{layer:-1,speed:.42},{layer:0,speed:.49},{layer:1,speed:.69},{layer:2,speed:.89}];
-const WORLD_URL=new URL('./clockwork-interior.js?v=7',import.meta.url).href;
+const WORLD_URL=new URL('./clockwork-interior.js?v=8',import.meta.url).href;
 const spriteKey=g=>'g:'+g.n+':'+g.material+':'+g.style;
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
@@ -83,19 +83,46 @@ export function createClockworkCompositor(){
   });
   tile.releases.push(free);
  }
+ // The chain follows the external tangents and wraps the pitch circles.
+ function chainPath(g){
+  const dx=g.x2-g.x,dy=g.y2-g.y,d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d,cos=(g.r1-g.r2)/d,sin=Math.sqrt(1-cos*cos);
+  const a=[ux*cos+uy*sin,uy*cos-ux*sin],b=[ux*cos-uy*sin,uy*cos+ux*sin];
+  const pt=(x,y,r,n)=>[x+r*n[0],y+r*n[1]];
+  const A=pt(g.x,g.y,g.r1,a),B=pt(g.x2,g.y2,g.r2,a),C=pt(g.x2,g.y2,g.r2,b),D=pt(g.x,g.y,g.r1,b);
+  return 'M'+A.join(' ')+' L'+B.join(' ')+' A'+g.r2+' '+g.r2+' 0 '+(g.r2>=g.r1?1:0)+' 1 '+C.join(' ')+' L'+D.join(' ')+' A'+g.r1+' '+g.r1+' 0 '+(g.r1>g.r2?1:0)+' 1 '+A.join(' ')+' Z';
+ }
+ function addChain(tile,g){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),pad=12,left=Math.min(g.x-g.r1,g.x2-g.r2)-pad,top=Math.min(g.y-g.r1,g.y2-g.r2)-pad,right=Math.max(g.x+g.r1,g.x2+g.r2)+pad,bottom=Math.max(g.y+g.r1,g.y2+g.r2)+pad;
+  svg.setAttribute('class','clockwork-chain');svg.setAttribute('viewBox',[left,top,right-left,bottom-top].join(' '));Object.assign(svg.style,{left:px(left),top:px(top),width:px(right-left),height:px(bottom-top)});
+  const d=chainPath(g),path=(color,width)=>{const p=document.createElementNS(ns,'path');p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke',color);p.setAttribute('stroke-width',width);svg.append(p);return p;};
+  path('#100d0b','7');path('#57483a','5');const links=path('#9a7653','4'),pins=path('#d0b088','1.4');
+  tile.node.append(svg);
+  const total=links.getTotalLength(),pitch=total/Math.max(12,Math.round(total/8)),dur=pitch/Math.abs(g.velocity);
+  links.setAttribute('stroke-dasharray',(pitch*.68)+' '+(pitch*.32));links.setAttribute('stroke-linecap','round');pins.setAttribute('stroke-dasharray','1 '+(pitch-1));pins.setAttribute('stroke-linecap','round');
+  for(const el of [links,pins]){el.style.setProperty('--chain-pitch',-pitch+'px');el.style.animationDuration=dur+'ms';el.style.animationDelay=(-(document.timeline.currentTime-epoch)%dur)+'ms';el.classList.add('clockwork-chain-motion');}
+ }
+ function addLinkage(tile,g){
+  const e=make('div','clockwork-connecting-rod');Object.assign(e.style,{left:px(g.x),top:px(g.y),width:px(g.len),marginTop:'-5px'});e.append(make('i','rod-pin'),make('i','rod-pin'));tile.node.append(e);
+  const period=TAU/Math.abs(g.speed);e.style.setProperty('--rod-throw',px(g.throw));e.style.animationDuration=period+'ms';e.style.animationDelay=(-(document.timeline.currentTime-epoch)%period)+'ms';
+  // Translation follows the same eccentric phase as the two equal-speed wheels.
+  if(activeMotion()&&e.animate){const frames=Array.from({length:33},(_,i)=>{const a=i*TAU/32*Math.sign(g.speed);return {transform:'translate3d('+px(Math.cos(a)*g.throw)+','+px(Math.sin(a)*g.throw)+',0)'};});const anim=e.animate(frames,{duration:period,iterations:Infinity,easing:'linear'});anim.startTime=epoch;tile.extraAnimations.push(anim);}
+  else e.style.transform='translateX('+px(g.throw)+')';
+ }
  function mountTile(plane,index,priority){
   if(plane.tiles.has(index))return;
-  const node=make('div','clockwork-tile'),tile={node,alive:true,releases:[],animations:[]};node.style.top=px(index*SPAN);node.style.height=px(SPAN);node.style.width=px(width);plane.el.append(node);plane.tiles.set(index,tile);
+  const node=make('div','clockwork-tile'),tile={node,alive:true,releases:[],animations:[],extraAnimations:[]};node.style.top=px(index*SPAN);node.style.height=px(SPAN);node.style.width=px(width);plane.el.append(node);plane.tiles.set(index,tile);
   const free=acquire(tileKey(plane.layer,index),{type:'tile',w:width,layer:plane.layer,index},priority,data=>{
    if(!tile.alive)return;
    const pipes=make('img','clockwork-pipe-tile');pipes.alt='';pipes.draggable=false;pipes.decoding='async';pipes.src=data.url;
    node.append(pipes);
    for(const g of data.gears||[]){const radius=(g.n*4.6/2+12)*g.scale,item=plane.view.item;if(g.x+radius>=item.left-30&&g.x-radius<=item.left+item.width+30)addGear(tile,g,priority);}
+   for(const g of data.chains||[]){if(Math.min(g.x-g.r1,g.x2-g.r2)<=plane.view.item.left+plane.view.item.width&&Math.max(g.x+g.r1,g.x2+g.r2)>=plane.view.item.left)addChain(tile,g);}
+   for(const g of data.linkages||[]){if(g.x-g.throw<=plane.view.item.left+plane.view.item.width&&g.x+g.len+g.throw>=plane.view.item.left)addLinkage(tile,g);}
    for(const lamp of data.lamps||[]){if(lamp.x+85<plane.view.item.left||lamp.x-85>plane.view.item.left+plane.view.item.width)continue;const e=make('i','clockwork-lamp-halo');e.style.left=px(lamp.x);e.style.top=px(lamp.y);e.style.animationDelay=(-lamp.phase)+'s';node.append(e);}
    for(const steam of data.steam||[]){if(steam.x+75<plane.view.item.left||steam.x-75>plane.view.item.left+plane.view.item.width)continue;for(let k=0;k<3;k++){const e=make('i','clockwork-steam');e.style.left=px(steam.x);e.style.top=px(steam.y);e.style.animationDelay=(-steam.phase-k*1.7)+'s';node.append(e);}}
   });tile.releases.push(free);
  }
- function unmount(plane,index){const t=plane.tiles.get(index);if(!t)return;t.alive=false;for(const a of t.animations)a.animation?.cancel();t.releases.forEach(f=>f());t.node.remove();plane.tiles.delete(index);}
+ function unmount(plane,index){const t=plane.tiles.get(index);if(!t)return;t.alive=false;for(const a of t.animations)a.animation?.cancel();for(const a of t.extraAnimations)a.cancel();t.releases.forEach(f=>f());t.node.remove();plane.tiles.delete(index);}
  function clearView(v){for(const p of v.planes)for(const i of [...p.tiles.keys()])unmount(p,i);v.root.remove();}
  function newView(item){
   const root=make('div','clockwork-window');root.setAttribute('aria-hidden','true');item.shadow.prepend(root);

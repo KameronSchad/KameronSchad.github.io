@@ -3,7 +3,7 @@
 const SPAN=900,TAU=Math.PI*2;
 const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.20},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
 const WORLD_URL=new URL('./clockwork-interior.js?v=13',import.meta.url).href;
-const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style;
+const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style+':'+(g.large?'large':'normal');
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
 const px=v=>Math.round(v*100)/100+'px';
@@ -79,7 +79,7 @@ export function createClockworkCompositor(){
   const el=make('img','clockwork-gear'+(g.large?' clockwork-gear-large':''));el.alt='';el.decoding='async';el.draggable=false;el.style.left=px(g.x);el.style.top=px(g.y);
   const wrap=make('div','clockwork-gear-anchor');wrap.style.left=px(g.x);wrap.style.top=px(g.y);if(g.large)wrap.classList.add('clockwork-gear-anchor-large');
   el.style.left='0';el.style.top='0';wrap.append(el);tile.node.append(wrap);
-  const free=acquire(spriteKey(g,tile.layer),{type:'sprite',spec:{n:g.n,material:g.material,style:g.style,layer:tile.layer}},priority+.1,data=>{
+  const free=acquire(spriteKey(g,tile.layer),{type:'sprite',spec:{n:g.n,material:g.material,style:g.style,layer:tile.layer,large:!!g.large}},priority+.1,data=>{
    if(!tile.alive)return;const size=data.side*g.scale;wrap.style.width=px(size);wrap.style.height=px(size);wrap.style.marginLeft=px(-size/2);wrap.style.marginTop=px(-size/2);el.src=data.url;
    if(!tile.animations.some(a=>a.el===el)){const animation=rotateGear(el,g);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:g,animation});}
   });

@@ -2,7 +2,7 @@
    during scrolling. All apertures use the same document-space tile registry. */
 const SPAN=900,TAU=Math.PI*2;
 const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.20},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
-const WORLD_URL=new URL('./clockwork-interior.js?v=15',import.meta.url).href;
+const WORLD_URL=new URL('./clockwork-interior.js?v=16',import.meta.url).href;
 const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style+':'+(g.large?'large':'normal');
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
@@ -139,6 +139,15 @@ export function createClockworkCompositor(){
    const pipes=make('img','clockwork-pipe-tile');pipes.alt='';pipes.draggable=false;pipes.decoding='async';pipes.src=data.url;
    node.append(pipes);decodeAsset(pipes,tile);
    for(const f of data.fans||[])addFan(tile,f,priority);
+   // Give one foreground drive a fixed bearing. The existing pipe tile
+   // still passes in front of the rotor and its support.
+   const mounted=(data.gears||[]).find(g=>g.style>=3&&g.x>=0&&g.x<=width);
+   if(mounted){
+    const bearing=make('div','clockwork-bearing-mount');
+    bearing.style.left=px(mounted.x);bearing.style.top=px(mounted.y);
+    bearing.style.width=px(mounted.n*2.3*mounted.scale*.82);
+    node.append(bearing);
+   }
    for(const g of data.gears||[]){const radius=(g.n*4.6/2+24)*g.scale;if(g.x+radius>=0&&g.x-radius<=width)addGear(tile,g,priority);}
    for(const g of data.chains||[]){if(Math.min(g.x-g.r1,g.x2-g.r2)<=plane.view.item.left+plane.view.item.width&&Math.max(g.x+g.r1,g.x2+g.r2)>=plane.view.item.left)addChain(tile,g);}
    for(const g of data.sparks||[]){if(g.x>=0&&g.x<=width)addSparks(tile,g);}

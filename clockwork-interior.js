@@ -56,7 +56,21 @@ export function createClockwork(options={}){
   // Tooth flank widths approximate a standard external spur tooth; matched pitch circles mesh.
   for(let i=0;i<n;i++){for(const [a,r] of [[-.50,root],[-.32,root],[-.22,outer],[.22,outer],[.32,root],[.50,root]]){const th=(i+a)*TAU/n,x=r*Math.cos(th),y=r*Math.sin(th);if(i===0&&a===-.50)s.moveTo(x,y);else s.lineTo(x,y);}}s.closePath();
   const hole=(x,y,r)=>{const p=new T.Path();p.absarc(x,y,r,0,TAU,true);s.holes.push(p);};
-  hole(0,0,Math.max(3,pitch*.105));if(n>=24&&style!==2){const count=style===0?5:7,rr=pitch*.53,hr=pitch*(style===0?.235:.175);for(let i=0;i<count;i++)hole(rr*Math.cos(i*TAU/count),rr*Math.sin(i*TAU/count),hr);}
+  hole(0,0,Math.max(3,pitch*.105));
+  // Keep the same spur teeth and pitch diameter. Only the load-bearing web changes.
+  if(style===3||style===4){
+   const count=style===3?6:4,inner=pitch*(style===3?.32:.40),outerWeb=pitch*.73;
+   const gap=TAU/count*(style===3?.14:.19);
+   for(let i=0;i<count;i++){
+    const start=i*TAU/count+gap,end=(i+1)*TAU/count-gap;
+    const opening=new T.Path();
+    opening.absarc(0,0,outerWeb,end,start,true);
+    opening.lineTo(inner*Math.cos(start),inner*Math.sin(start));
+    opening.absarc(0,0,inner,start,end,false);
+    opening.closePath();
+    s.holes.push(opening);
+   }
+  }else if(n>=24&&style!==2){const count=style===0?5:7,rr=pitch*.53,hr=pitch*(style===0?.235:.175);for(let i=0;i<count;i++)hole(rr*Math.cos(i*TAU/count),rr*Math.sin(i*TAU/count),hr);}
   const geo=new T.ExtrudeGeometry(s,{depth,steps:1,bevelEnabled:true,bevelThickness:Math.min(2.0,module*.43),bevelSize:Math.min(1.6,module*.34),bevelSegments:2,curveSegments:16});geo.translate(0,0,-depth/2);
   const uv=geo.attributes.uv,pos=geo.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/(pitch*2)+.5,pos.getY(i)/(pitch*2)+.5);uv.needsUpdate=true;geo.computeVertexNormals();gcache.set(key,geo);return geo;}
  // Batch static geometry by material, preserving the individual moving assemblies.
@@ -217,7 +231,7 @@ export function createClockwork(options={}){
   function addTrain(x,y,ns,ang,phase,speed,style=0,sc=scale){
    let oldN=ns[0],px=x,py=y,ph=phase,sp=speed;
    for(let k=0;k<ns.length;k++){const n=ns[k];if(k){const a=ang+(k-1)*(k%2?0:.95),dist=module*sc*(oldN+n)/2;px+=Math.cos(a)*dist;py+=Math.sin(a)*dist;ph=a+PI+(oldN/n)*a-PI/n-(oldN/n)*ph;sp=-sp*oldN/n;}
-    const material=[0,0,1,0,2,0,1,3][(style+k*3)%8],form=k%3===2?2:k%2;G.push({x:px,y:py,n,material,style:form,scale:sc,phase:ph,speed:sp,large:false});oldN=n;
+    const material=[0,0,1,0,2,0,1,3][(style+k*3)%8],form=layer===2&&k===0&&style%2===0?(n===56?3:n===42?4:0):k%3===2?2:k%2;G.push({x:px,y:py,n,material,style:form,scale:sc,phase:ph,speed:sp,large:false});oldN=n;
    }
   }
   // Deep machinery has its own slow perspective plane. At most one giant

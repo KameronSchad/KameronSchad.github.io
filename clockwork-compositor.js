@@ -1,348 +1,220 @@
-/* One document-space chamber, visible through the union of the removed panels. */
-const ART = new URL('./assets/clockwork/', import.meta.url);
-const SPEED = .77;
-const PITCH = 2.3;
-const GALLERIES = [
-  { image: 'flywheel-gallery', drive: [.68, .438, -.23], transfer: [.22, .74, .38], steam: [.51, .31] },
-  { image: 'pump-gallery', drive: [.43, .439, .28], transfer: [.73, .77, -.36], steam: [.105, .42] }
-];
-
-function element(tag, className, parent) {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (parent) parent.append(node);
-  return node;
-}
-
-function place(node, x, y) {
-  node.style.left = x + 'px';
-  node.style.top = y + 'px';
-  return node;
-}
-
-function image(parent, className, file, artworkWidth = 0) {
-  const node = element('img', className, parent);
-  node.alt = '';
-  node.draggable = false;
-  node.decoding = 'async';
-  const src = new URL(file + '.webp', ART).href;
-  if (artworkWidth) {
-    node.sizes = artworkWidth + 'px';
-    node.srcset = new URL(file + '-small.webp', ART).href + ' 768w, ' + src + ' 1536w';
+/* Continuous virtual clockwork world. Baked 3D assets, CSS compositing only
+   during scrolling. All apertures use the same document-space tile registry. */
+const SPAN=900,TAU=Math.PI*2;
+const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.20},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
+const WORLD_URL=new URL('./clockwork-interior.js?v=15',import.meta.url).href;
+const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style+':'+(g.large?'large':'normal');
+const tileKey=(layer,index)=>'t:'+layer+':'+index;
+const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
+const px=v=>Math.round(v*100)/100+'px';
+function theme(){return document.documentElement.dataset.theme==='light';}
+export function createClockworkCompositor(){
+ const views=new Map(),assets=new Map(),pending=new Map();
+ // Fresh layout on each page load, stable across every aperture and theme change.
+ const worldSeed=typeof crypto!=='undefined'&&crypto.getRandomValues?crypto.getRandomValues(new Uint32Array(1))[0]:Math.floor(Math.random()*4294967296);
+ const nativeScroll=typeof CSS!=='undefined'&&CSS.supports('animation-timeline: scroll(root block)');
+ let worker=null,local=null,ready=false,failed=false,loading=false,inFlight=null,generation=0,light=theme(),width=0,lastScroll=0,maxScroll=0,workTimer=0,pumpTimer=0,epoch=document.timeline.currentTime||performance.now(),motion=false,disposed=false;
+ const activeMotion=()=>document.documentElement.dataset.motion!=='reduce'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function release(key){const e=assets.get(key);if(!e)return;e.refs=Math.max(0,e.refs-1);if(!e.refs&&!e.data&&pending.has(key)){pending.delete(key);assets.delete(key);}}
+ function trim(){
+  const unused=[...assets.entries()].filter(([k,e])=>!e.refs&&e.data&&k.startsWith('t:')).sort((a,b)=>a[1].used-b[1].used);
+  while(unused.length>42){const [k,e]=unused.shift();URL.revokeObjectURL(e.data.url);assets.delete(k);}
+ }
+ function resetAssets(){
+  generation++;clearTimeout(pumpTimer);pumpTimer=0;worker?.terminate();worker=null;local=null;ready=false;failed=false;loading=false;inFlight=null;pending.clear();
+  for(const v of views.values())clearView(v);for(const e of assets.values())if(e.data)URL.revokeObjectURL(e.data.url);assets.clear();
+ }
+ function finishAsset(m){
+  if(!inFlight||inFlight.key!==m.key)return;const e=assets.get(m.key);inFlight=null;
+  if(e){
+   if(m.type==='assetError'){e.failed=true;console.warn('Clockwork asset unavailable',m.message);}
+   else{e.data={...m,url:URL.createObjectURL(m.blob)};delete e.data.blob;e.used=performance.now();for(const cb of e.listeners)cb(e.data);}
+   e.listeners.clear();
   }
-  node.src = src;
-  return node;
-}
-
-function random(seed) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let value = Math.imul(seed ^ seed >>> 15, seed | 1);
-    value ^= value + Math.imul(value ^ value >>> 7, value | 61);
-    return ((value ^ value >>> 14) >>> 0) / 4294967296;
+  trim();pump();
+ }
+ function fallback(g){
+  if(g!==generation||disposed||loading)return;worker?.terminate();worker=null;ready=false;loading=true;
+  if(inFlight){pending.set(inFlight.key,inFlight);inFlight=null;}
+  import(WORLD_URL).then(m=>{if(g!==generation||disposed)return;local=m.createClockwork({bake:true,lightTheme:light,worldSeed,pixelRatio:Math.min(1.25,devicePixelRatio||1)});loading=false;ready=true;pump();}).catch(e=>{if(g!==generation)return;loading=false;failed=true;console.warn('Clockwork asset renderer unavailable',e);});
+ }
+ function start(){
+  if(worker||local||loading||failed||disposed)return;const g=generation;
+  if(typeof Worker!=='function'||typeof OffscreenCanvas!=='function'){fallback(g);return;}
+  try{worker=new Worker(WORLD_URL,{type:'module',name:'clockwork-asset-baker'});
+   worker.onmessage=e=>{if(g!==generation||disposed)return;const m=e.data;if(m.type==='bakeReady'){ready=true;pump();}else if(m.type==='error')fallback(g);else if(m.type==='asset'||m.type==='assetError')finishAsset(m);};
+   worker.onerror=()=>fallback(g);worker.postMessage({type:'bakeInit',light,seed:worldSeed,dpr:Math.min(1.25,devicePixelRatio||1)});
+  }catch(e){fallback(g);}
+ }
+ function pump(){
+  if(!ready||failed||disposed||inFlight)return;
+  // Even asset baking can contend for the GPU. Pause the queue while the page is moving.
+  if(performance.now()-lastScroll<180){if(!pumpTimer)pumpTimer=setTimeout(()=>{pumpTimer=0;pump();},190);return;}
+  const next=[...pending.values()].sort((a,b)=>a.priority-b.priority)[0];if(!next)return;
+  pending.delete(next.key);inFlight=next;
+  if(worker){worker.postMessage(next.message);return;}
+  // Fallback still bakes once, and avoids CPU work during active scrolling.
+  const g=generation,run=async()=>{if(g!==generation||disposed)return;if(performance.now()-lastScroll<180){setTimeout(run,200);return;}
+   try{const m=next.message,asset=m.type==='tile'?await local.bakeTile(m.w,m.index,m.layer,1):await local.bakeSprite(m.spec,1);if(g===generation)finishAsset({type:'asset',key:next.key,...asset});}
+   catch(e){if(g===generation)finishAsset({type:'assetError',key:next.key,message:String(e)});}
   };
-}
-
-function rotation(node, phase, seconds) {
-  node.style.setProperty('--phase', phase + 'deg');
-  node.style.animationDuration = Math.abs(seconds) + 's';
-  node.style.animationDirection = seconds < 0 ? 'reverse' : 'normal';
-  node.classList.add('clockwork-rotor');
-}
-
-function mountDrive(bay, x, y, angle, scale, phase, period) {
-  const frame = place(element('div', 'clockwork-transmission clockwork-motor', bay), x, y);
-  frame.style.transform = 'rotate(' + angle + 'rad) scale(' + scale + ',' + (scale * .82) + ')';
-  // Matched pitch radii and opposite angular velocities. The second wheel
-  // presents a tooth gap where the first presents a tooth.
-  const wheels = [
-    { file: 'drive-wheel', teeth: 42, size: 213, x: 0, phase, seconds: period },
-    { file: 'drive-pinion', teeth: 24, size: 130, x: (42 + 24) * PITCH,
-      phase: 180 - 180 / 24 - phase * 42 / 24, seconds: -period * 24 / 42 },
-    { file: 'drive-pinion', teeth: 24, size: 130, x: -(42 + 24) * PITCH,
-      phase: 180 * 42 / 24 - 180 / 24 - phase * 42 / 24, seconds: -period * 24 / 42 }
-  ];
-  const support = element('div', 'clockwork-bedplate', frame);
-  support.style.width = (wheels[1].x * 2 + 56) + 'px';
-  for (const wheel of wheels) {
-    const bearing = place(element('i', 'clockwork-bearing', frame), wheel.x, 0);
-    bearing.style.width = (wheel.teeth * 1.08) + 'px';
-    const anchor = place(element('div', 'clockwork-wheel', frame), wheel.x, 0);
-    anchor.style.width = wheel.size + 'px';
-    const rotor = image(anchor, '', wheel.file);
-    rotation(rotor, wheel.phase, wheel.seconds);
-  }
-  return frame;
-}
-
-function mountChainDrive(bay, x, y, angle, scale, phase) {
-  const frame = place(element('div', 'clockwork-transmission clockwork-transfer clockwork-motor', bay), x, y);
-  frame.style.transform = 'rotate(' + angle + 'rad) scale(' + scale + ',' + scale * .82 + ')';
-  element('div', 'clockwork-chain-loop', frame);
-  for (const position of [-98, 98]) {
-    const pulley = place(element('div', 'clockwork-wheel clockwork-sprocket', frame), position, 0);
-    rotation(image(pulley, '', 'drive-pinion'), phase, 17.34);
-  }
-  for (const edge of ['top', 'bottom']) {
-    const rail = element('div', 'clockwork-chain-track clockwork-chain-' + edge, frame);
-    element('i', 'clockwork-chain-links', rail);
-  }
-  return frame;
-}
-
-function mountVent(bay, x, y, size, phase) {
-  const vent = place(element('div', 'clockwork-vent clockwork-motor', bay), x, y);
-  vent.style.width = size + 'px';
-  rotation(image(vent, 'clockwork-impeller', 'exhaust-rotor'), phase, 5);
-  element('div', 'clockwork-grille', vent);
-  return vent;
-}
-
-function mountReduction(bay, width, height, rng) {
-  const diameter = Math.max(1970, width * 1.42);
-  const radius = diameter / 2;
-  const mirrored = rng() < .5;
-  const center = mirrored ? width + radius - width * .135 : width * .135 - radius;
-  const housing = place(element('div', 'clockwork-reduction clockwork-motor', bay), center, height * .48);
-  if (mirrored) housing.style.scale = '-1 1';
-  const rim = image(housing, 'clockwork-rim', 'reduction-rim');
-  const size = diameter * 682 / 662.4;
-  const unit = size / 3274;
-  Object.assign(rim.style, {
-    width: 854 * unit + 'px',
-    left: (2420 - 1637) * unit + 'px',
-    top: (340 - 1637) * unit + 'px',
-    transformOrigin: (1637 - 2420) * unit + 'px ' + (1637 - 340) * unit + 'px',
-    animationDelay: -rng() * (600 / 144) + 's'
+  if('requestIdleCallback'in window)requestIdleCallback(run);else setTimeout(run,50);
+ }
+ function acquire(key,message,priority,listener){
+  let e=assets.get(key);
+  if(!e){e={refs:0,listeners:new Set(),used:performance.now(),data:null,failed:false};assets.set(key,e);pending.set(key,{key,message:{...message,key},priority});}
+  e.refs++;e.used=performance.now();
+  if(e.data)listener(e.data);else if(!e.failed){e.listeners.add(listener);const p=pending.get(key);if(p)p.priority=Math.min(p.priority,priority);}
+  start();pump();return ()=>{e.listeners.delete(listener);release(key);};
+ }
+ function rotateGear(el,g){
+  const period=TAU/Math.abs(g.speed),phase=g.phase*180/Math.PI,sign=Math.sign(g.speed);
+  el.style.transform='rotate('+phase+'deg)';
+  if(!activeMotion()||!el.animate)return;
+  const a=el.animate([{transform:'rotate('+phase+'deg)'},{transform:'rotate('+(phase+sign*360)+'deg)'}],{duration:period,iterations:Infinity,easing:'linear'});
+  // Shared phase across windows and newly-mounted tiles.
+  a.startTime=epoch;return a;
+ }
+ function addGear(tile,g,priority){
+  const el=make('img','clockwork-gear'+(g.large?' clockwork-gear-large':''));el.alt='';el.decoding='async';el.draggable=false;el.style.left=px(g.x);el.style.top=px(g.y);
+  const wrap=make('div','clockwork-gear-anchor');wrap.style.left=px(g.x);wrap.style.top=px(g.y);if(g.large)wrap.classList.add('clockwork-gear-anchor-large');
+  el.style.left='0';el.style.top='0';wrap.append(el);tile.node.append(wrap);
+  tile.waiting++;const free=acquire(spriteKey(g,tile.layer),{type:'sprite',spec:{n:g.n,material:g.material,style:g.style,layer:tile.layer,large:!!g.large}},priority+.1,data=>{
+   if(!tile.alive)return;tile.waiting=Math.max(0,tile.waiting-1);const size=data.side*g.scale;wrap.style.width=px(size);wrap.style.height=px(size);wrap.style.marginLeft=px(-size/2);wrap.style.marginTop=px(-size/2);el.src=data.url;decodeAsset(el,tile);
+   if(!tile.animations.some(a=>a.el===el)){const animation=rotateGear(el,g);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:g,animation});}
   });
-  return housing;
-}
-
-function cutout(items) {
-  return items.map(({left, top, width, height}) => {
-    const right = left + width, bottom = top + height, k = Math.min(10, width / 2, height / 2);
-    return `M${left+k} ${top} H${right-k} Q${right} ${top} ${right} ${top+k}
-      V${bottom-k} Q${right} ${bottom} ${right-k} ${bottom} H${left+k}
-      Q${left} ${bottom} ${left} ${bottom-k} V${top+k} Q${left} ${top} ${left+k} ${top} Z`;
-  }).join(' ').replace(/\s+/g, ' ');
-}
-
-export function createClockworkCompositor() {
-  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  const nativeScroll = CSS.supports('animation-timeline: scroll(root block)');
-  const media = matchMedia('(prefers-reduced-motion: reduce)');
-  const bays = new Map();
-  const origin = random(seed)() * 45 - 22;
-  let root, plane, apertures = [], warm = [], viewportWidth = 0, width = 0, height = 0;
-  let mask = '', layoutTimer = 0, scrollFrame = 0;
-
-  const reduced = () => media.matches || document.documentElement.dataset.motion === 'reduce';
-  const offsetAt = y => reduced() ? 0 : (1 - SPEED) * y;
-  const positive = item => item.width > 0 && item.height > 0;
-
-  function showSparks(bay, part) {
-    if (part.timer || part.effects) return;
-    part.timer = setTimeout(() => {
-      part.timer = 0;
-      if (!part.active || reduced()) return;
-      const burst = element('div', 'clockwork-spark-burst', part.node);
-      part.effects = burst;
-      for (let i = 0; i < 5; i++) {
-        const spark = element('i', 'clockwork-spark', burst);
-        spark.style.setProperty('--dx', (-9 + i * 10) + 'px');
-        spark.style.setProperty('--dy', (40 + i * 12) + 'px');
-        spark.style.animationDelay = (i * 30) + 'ms';
-      }
-      part.timer = setTimeout(() => {
-        burst.remove();
-        part.effects = null;
-        part.timer = 0;
-        if (part.active) showSparks(bay, part);
-      }, 690);
-    }, 9500 + bay.rng() * 11500);
+  tile.releases.push(free);
+ }
+ // A single reusable impeller image, in the very back of the chamber.
+ // The rear plate carries the stationary duct and its local lighting.
+ function addFan(tile,f,priority){
+  const wrap=make('div','clockwork-fan-anchor'),el=make('img','clockwork-fan-rotor');el.alt='';el.decoding='async';el.draggable=false;
+  wrap.style.left=px(f.x);wrap.style.top=px(f.y);wrap.append(el);tile.node.append(wrap);
+  tile.waiting++;const free=acquire('fan:axial:deep',{type:'sprite',spec:{kind:'fan',layer:-2}},priority+.12,data=>{
+   if(!tile.alive)return;tile.waiting=Math.max(0,tile.waiting-1);
+   const size=data.side*f.radius*.735/data.pitch;
+   Object.assign(wrap.style,{width:px(size),height:px(size),marginLeft:px(-size/2),marginTop:px(-size/2)});
+   el.src=data.url;decodeAsset(el,tile);const animation=rotateGear(el,f);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:f,animation});
+  });tile.releases.push(free);
+ }
+ // The chain follows the external tangents and wraps the pitch circles.
+ function chainPath(g){
+  const dx=g.x2-g.x,dy=g.y2-g.y,d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d,cos=(g.r1-g.r2)/d,sin=Math.sqrt(1-cos*cos);
+  const a=[ux*cos+uy*sin,uy*cos-ux*sin],b=[ux*cos-uy*sin,uy*cos+ux*sin];
+  const pt=(x,y,r,n)=>[x+r*n[0],y+r*n[1]];
+  const A=pt(g.x,g.y,g.r1,a),B=pt(g.x2,g.y2,g.r2,a),C=pt(g.x2,g.y2,g.r2,b),D=pt(g.x,g.y,g.r1,b);
+  return 'M'+A.join(' ')+' L'+B.join(' ')+' A'+g.r2+' '+g.r2+' 0 '+(g.r2>=g.r1?1:0)+' 1 '+C.join(' ')+' L'+D.join(' ')+' A'+g.r1+' '+g.r1+' 0 '+(g.r1>g.r2?1:0)+' 1 '+A.join(' ')+' Z';
+ }
+ function addChain(tile,g){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),pad=12,left=Math.min(g.x-g.r1,g.x2-g.r2)-pad,top=Math.min(g.y-g.r1,g.y2-g.r2)-pad,right=Math.max(g.x+g.r1,g.x2+g.r2)+pad,bottom=Math.max(g.y+g.r1,g.y2+g.r2)+pad;
+  svg.setAttribute('class','clockwork-chain');svg.setAttribute('viewBox',[left,top,right-left,bottom-top].join(' '));Object.assign(svg.style,{left:px(left),top:px(top),width:px(right-left),height:px(bottom-top)});
+  const d=chainPath(g),path=(color,width)=>{const p=document.createElementNS(ns,'path');p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke',color);p.setAttribute('stroke-width',width);svg.append(p);return p;};
+  path('#0c0b0a','7');path('#25221f','5');const links=path(tile.layer===1?'#302b25':'#473b30','4'),pins=path(tile.layer===1?'#40392f':'#60503f','1.4');
+  tile.node.append(svg);
+  const total=links.getTotalLength(),pitch=total/Math.max(12,Math.round(total/8)),dur=pitch/Math.abs(g.velocity);
+  links.setAttribute('stroke-dasharray',(pitch*.68)+' '+(pitch*.32));links.setAttribute('stroke-linecap','round');pins.setAttribute('stroke-dasharray','1 '+(pitch-1));pins.setAttribute('stroke-linecap','round');
+  for(const el of [links,pins]){el.style.setProperty('--chain-pitch',(-Math.sign(g.velocity)*pitch)+'px');el.style.animationDuration=dur+'ms';el.style.animationDelay=(-(document.timeline.currentTime-epoch)%dur)+'ms';el.classList.add('clockwork-chain-motion');}
+ }
+ // Short, intermittent showers at actual gear contacts. CSS animations
+ // only; no additional simulation or per-frame canvas drawing.
+ function addSparks(tile,g){
+  const source=make('div','clockwork-spark-source');source.style.left=px(g.x);source.style.top=px(g.y);
+  for(let i=0;i<7;i++){
+   const e=make('i','clockwork-spark'),spread=(i-3)*7;
+   e.style.setProperty('--spark-x',px(g.dir*(12+i*5)+spread));
+   e.style.setProperty('--spark-y',px(45+i*9));
+   e.style.setProperty('--spark-angle',(g.dir*(12+i*8))+'deg');
+   e.style.setProperty('--spark-period',g.period+'s');
+   e.style.animationDelay=(-(g.phase+i*.055))+'s';
+   source.append(e);
   }
-
-  function setActive(bay, part, active) {
-    if (part.active === active) return;
-    part.active = active;
-    part.node.classList.toggle('is-running', active);
-    if (part.spark && active) showSparks(bay, part);
-    if (!active) {
-      clearTimeout(part.timer);
-      part.timer = 0;
-      part.effects?.remove();
-      part.effects = null;
-    }
+  tile.node.append(source);
+ }
+ function decodeAsset(img,tile){tile.decoding++;const finish=()=>{tile.decoding=Math.max(0,tile.decoding-1);};if(img.decode)img.decode().then(finish,finish);else if(img.complete)finish();else{img.addEventListener('load',finish,{once:true});img.addEventListener('error',finish,{once:true});}}
+ function mountTile(plane,index,priority){
+  if(plane.tiles.has(index))return;
+  const node=make('div','clockwork-tile'),tile={node,layer:plane.layer,alive:true,loaded:false,waiting:0,decoding:0,releases:[],animations:[],extraAnimations:[]};node.style.top=px(index*SPAN);node.style.height=px(SPAN);node.style.width=px(width);plane.el.append(node);plane.tiles.set(index,tile);
+  const free=acquire(tileKey(plane.layer,index),{type:'tile',w:width,layer:plane.layer,index},priority,data=>{
+   if(!tile.alive)return;
+   const pipes=make('img','clockwork-pipe-tile');pipes.alt='';pipes.draggable=false;pipes.decoding='async';pipes.src=data.url;
+   node.append(pipes);decodeAsset(pipes,tile);
+   for(const f of data.fans||[])addFan(tile,f,priority);
+   for(const g of data.gears||[]){const radius=(g.n*4.6/2+24)*g.scale;if(g.x+radius>=0&&g.x-radius<=width)addGear(tile,g,priority);}
+   for(const g of data.chains||[]){if(Math.min(g.x-g.r1,g.x2-g.r2)<=plane.view.item.left+plane.view.item.width&&Math.max(g.x+g.r1,g.x2+g.r2)>=plane.view.item.left)addChain(tile,g);}
+   for(const g of data.sparks||[]){if(g.x>=0&&g.x<=width)addSparks(tile,g);}
+   for(const lamp of data.lamps||[]){if(lamp.x+85<plane.view.item.left||lamp.x-85>plane.view.item.left+plane.view.item.width)continue;const e=make('i','clockwork-lamp-halo');e.style.left=px(lamp.x);e.style.top=px(lamp.y);e.style.animationDelay=(-lamp.phase)+'s';node.append(e);}
+   for(const steam of data.steam||[]){if(steam.x+75<plane.view.item.left||steam.x-75>plane.view.item.left+plane.view.item.width)continue;for(let k=0;k<3;k++){const e=make('i','clockwork-steam');e.style.left=px(steam.x);e.style.top=px(steam.y);e.style.animationDelay=(-steam.phase-k*1.7)+'s';node.append(e);}}
+   tile.loaded=true;
+  });tile.releases.push(free);
+ }
+ function unmount(plane,index){const t=plane.tiles.get(index);if(!t)return;t.alive=false;for(const a of t.animations)a.animation?.cancel();for(const a of t.extraAnimations)a.cancel();t.releases.forEach(f=>f());t.node.remove();plane.tiles.delete(index);}
+ function clearView(v){for(const p of v.planes)for(const i of [...p.tiles.keys()])unmount(p,i);v.root.remove();}
+ function newView(item){
+  const root=make('div','clockwork-window clockwork-shared-world');root.setAttribute('aria-hidden','true');document.body.append(root);
+  const planes=PLANES.map(p=>{const el=make('div','clockwork-plane '+(p.layer===-2?'clockwork-plane-vault':'clockwork-plane-'+(p.layer+1)));root.append(el);return {...p,el,tiles:new Map()};});
+  const v={root,planes,item};for(const p of planes)p.view=v;views.set('world',v);return v;
+ }
+ function updateTransforms(){
+  const sy=scrollY;
+  for(const v of views.values())for(const p of v.planes){
+   if(nativeScroll){const travel=px((1-p.speed)*maxScroll);if(p.travel!==travel){p.travel=travel;p.el.style.setProperty('--clockwork-travel',travel);}}
+   else p.el.style.transform='translate3d(0,'+px((1-p.speed)*sy)+',0)';
   }
-
-  function unmount(index) {
-    const bay = bays.get(index);
-    for (const part of bay.parts) setActive(bay, part, false);
-    bay.node.remove();
-    bays.delete(index);
+ }
+ function layout(items,force=false){
+  if(disposed)return;
+  const w=Math.max(1,Math.round(document.documentElement.clientWidth)),h=innerHeight,sy=scrollY;
+  const nextLight=theme();if(w!==width||nextLight!==light){resetAssets();views.clear();width=w;light=nextLight;force=true;}
+  const nowMotion=activeMotion();if(nowMotion!==motion){motion=nowMotion;for(const v of views.values())for(const p of v.planes)for(const t of p.tiles.values())for(const a of t.animations){a.animation?.cancel();a.animation=rotateGear(a.el,a.gear);}}
+  // One document-space world, clipped by the union of all removed panels.
+  // All gears and their animations are instantiated once, regardless of
+  // how many adjacent openings show the same machinery.
+  maxScroll=Math.max(0,document.documentElement.scrollHeight-h);
+  if(!items.length&&!warmItems.length){for(const v of views.values())clearView(v);views.clear();trim();return;}
+  const bounds={left:0,top:0,width:w,height:maxScroll+h};
+  const v=views.get('world')||newView(bounds);v.item=bounds;
+  v.root.classList.toggle('clockwork-daylight',light);v.root.classList.toggle('clockwork-reduced',!motion);
+  v.root.style.width=px(w);v.root.style.height=px(bounds.height);
+  const fmt=n=>Math.round(n*10)/10;
+  const mask=items.filter(i=>i.width>0&&i.height>0).map(i=>{
+   const l=fmt(i.left),t=fmt(i.top),r=fmt(i.left+i.width),b=fmt(i.top+i.height),k=Math.min(10,i.width/2,i.height/2);
+   return 'M'+(l+k)+' '+t+' H'+(r-k)+' Q'+r+' '+t+' '+r+' '+(t+k)+' V'+(b-k)+' Q'+r+' '+b+' '+(r-k)+' '+b+' H'+(l+k)+' Q'+l+' '+b+' '+l+' '+(b-k)+' V'+(t+k)+' Q'+l+' '+t+' '+(l+k)+' '+t+' Z';
+  }).join(' ');
+  if(v.mask!==mask){v.mask=mask;v.root.style.clipPath=mask?'path("'+mask+'")':'inset(100%)';}
+  const nearby=[...items,...warmItems].filter(i=>i.top+i.height>=sy-h*.45&&i.top<=sy+h*1.45);
+  for(const p of v.planes){
+   p.el.style.left='0px';p.el.style.top='0px';p.el.style.width=px(width);
+   p.el.classList.toggle('clockwork-native-scroll',nativeScroll);
+   const wanted=new Map(),offset=(1-p.speed)*sy,reach=p.layer===-2?2:1;
+   for(const item of nearby){
+    const top=Math.max(item.top,sy-h*.45),bottom=Math.min(item.top+item.height,sy+h*1.45);
+    const lo=Math.floor((top-offset)/SPAN)-reach,hi=Math.floor((bottom-offset)/SPAN)+reach;
+    for(let i=lo;i<=hi;i++){const pri=Math.abs((i+.5)*SPAN-(sy+h*.5-offset))/SPAN+(p.layer===-1?0:p.layer===2?.25:p.layer===1?.5:p.layer===0?.75:1);wanted.set(i,Math.min(wanted.get(i)??Infinity,pri));}
+   }
+   for(const [i,pri] of [...wanted].sort((a,b)=>a[1]-b[1]))mountTile(p,i,pri);
+   for(const i of [...p.tiles.keys()])if(!wanted.has(i))unmount(p,i);
+   // Offscreen tiles may be cached but do not need moving compositor layers.
+   for(const [i,t] of p.tiles){
+    const top=i*SPAN+offset-sy,bottom=top+SPAN;
+    const active=items.length>0&&(p.layer===-2?bottom>=-1500&&top<=h+1500:bottom>=-240&&top<=h+240);
+    if(t.active===active)continue;t.active=active;t.node.classList.toggle('clockwork-tile-idle',!active);
+    for(const a of t.animations){if(!a.animation)continue;if(active){a.animation.play();a.animation.startTime=epoch;}else a.animation.pause();}
+    for(const a of t.extraAnimations){if(active){a.play();a.startTime=epoch;}else a.pause();}
+   }
   }
-
-  function mount(index) {
-    const rng = random(seed ^ Math.imul(index + 633, 0x6d2b79f5));
-    const gallery = GALLERIES[(index + (seed & 1)) & 1];
-    const bay = {node: element('div', 'clockwork-bay', plane), rng, parts: [], ready: false};
-    bays.set(index, bay);
-    bay.node.style.top = (index * height + origin) + 'px';
-    const artwork = image(bay.node, 'clockwork-artwork', gallery.image, width);
-    const assets = [artwork.decode().catch(() => {})];
-    const add = (node, x, y, rx, ry, spark = false) => {
-      bay.parts.push({node, x, y, rx, ry, spark});
-      for (const img of node.querySelectorAll('img')) assets.push(img.decode().catch(() => {}));
-    };
-    if (rng() < .13 && viewportWidth > 900) {
-      const reduction = mountReduction(bay.node, width, height, rng);
-      const rimX = Number.parseFloat(reduction.style.left) < 0 ? 0 : width;
-      add(reduction, rimX, height / 2, width * .17, height / 2);
-    }
-    // The fan occupies the far service tunnel on the pump gallery artwork.
-    if (gallery === GALLERIES[1] && rng() < .30 && viewportWidth > 640) {
-      const x = .135 * width, y = .325 * height, size = Math.min(width * .12, 174);
-      add(mountVent(bay.node, x, y, size, rng() * 360), x, y, size / 2, size / 2);
-    }
-    const size = Math.min(1.32, Math.max(.72, width / 1160));
-    for (const [position, factor] of [[gallery.drive, 1], [gallery.transfer, .53]]) {
-      const [u, v, angle] = position, x = wpos(u);
-      const level = viewportWidth > 640 ? v : factor === 1 ? .75 : .37;
-      const y = level * height;
-      const scale = size * factor * (.93 + rng() * .14);
-      const phase = rng() * 360;
-      const frame = factor === 1 ? mountDrive(bay.node, x, y, angle, scale, phase, 35 + rng() * 24)
-        : mountChainDrive(bay.node, x, y, angle, scale, phase);
-      add(frame, x, y, 220 * scale, 110 * scale);
-      if (factor === 1 && rng() < .72) {
-        const dx = Math.cos(angle) * 42 * PITCH * scale, dy = Math.sin(angle) * 42 * PITCH * scale;
-        const emitter = place(element('div', 'clockwork-spark-source clockwork-motor', bay.node), x + dx, y + dy);
-        add(emitter, x + dx, y + dy + 35, 18, 48, true);
-      }
-    }
-    const [u,v] = gallery.steam, x = u * width, y = v * height;
-    const ventSteam = place(element('div', 'clockwork-vapor clockwork-motor', bay.node), x, y);
-    for (let i = 0; i < 2; i++) {
-      const puff = element('i', 'clockwork-puff', ventSteam);
-      puff.style.animationDelay = -(rng() * 2 + i * 2.8) + 's';
-    }
-    add(ventSteam, x, y - 34, 72, 84);
-    if (gallery === GALLERIES[1]) {
-      const gaugeX = .704 * width, gaugeY = .350 * height;
-      const needle = place(element('i', 'clockwork-needle clockwork-motor', bay.node), gaugeX, gaugeY);
-      needle.style.width = width * .018 + 'px';
-      add(needle, gaugeX, gaugeY, 24, 24);
-    }
-    Promise.all(assets).then(() => { bay.ready = true; });
-
-    // Keep the working assemblies inside the narrower center crop on phones.
-    function wpos(fraction) {
-      return width / 2 + (fraction - .5) * Math.min(width, viewportWidth * 1.2);
-    }
-  }
-
-  function move() {
-    scrollFrame = 0;
-    if (plane && !nativeScroll) plane.style.transform = `translateY(${offsetAt(scrollY)}px)`;
-  }
-
-  function clear() {
-    for (const index of bays.keys()) unmount(index);
-    root?.remove();
-    root = plane = null;
-    mask = '';
-  }
-
-  function layout() {
-    layoutTimer = 0;
-    if (!apertures.length && !warm.length) {
-      clear();
-      return;
-    }
-    const nextWidth = document.documentElement.clientWidth;
-    const viewHeight = innerHeight, y = scrollY, offset = offsetAt(y);
-    if (!root || viewportWidth !== nextWidth) {
-      clear();
-      viewportWidth = nextWidth;
-      width = Math.max(768, viewportWidth);
-      height = width * 2 / 3;
-      root = element('div', 'clockwork-shared-world', document.body);
-      root.setAttribute('aria-hidden', 'true');
-      plane = element('div', 'clockwork-scene-plane', root);
-      plane.classList.toggle('clockwork-native-scroll', nativeScroll);
-      plane.style.width = width + 'px';
-      plane.style.setProperty('--bay-height', height + 'px');
-      plane.style.left = (viewportWidth - width) / 2 + 'px';
-    }
-    const documentHeight = Math.max(viewHeight, Math.ceil(document.body.getBoundingClientRect().bottom + y));
-    if (root.clientHeight !== documentHeight) root.style.height = documentHeight + 'px';
-    root.classList.toggle('clockwork-still', reduced());
-    plane.style.setProperty('--clockwork-travel', offsetAt(Math.max(0, documentHeight - viewHeight)) + 'px');
-    const path = cutout(apertures);
-    if (path !== mask || !root.style.clipPath) {
-      mask = path;
-      root.style.clipPath = path ? `path("${path}")` : 'inset(100%)';
-    }
-    const nearby = [...apertures, ...warm].filter(item => item.top < y + viewHeight * 1.4 && item.top + item.height > y - viewHeight * .4);
-    const wanted = new Set();
-    for (const item of nearby) {
-      const top = Math.max(item.top, y - viewHeight * .4);
-      const bottom = Math.min(item.top + item.height, y + viewHeight * 1.4);
-      const first = Math.floor((top - offset - origin) / height);
-      const last = Math.floor((bottom - offset - origin) / height);
-      for (let i = first; i <= last; i++) wanted.add(i);
-    }
-    const visible = apertures.filter(item => item.top < y + viewHeight && item.top + item.height > y);
-    const allowMotion = !reduced() && !document.hidden;
-    for (const i of wanted) {
-      if (!bays.has(i)) mount(i);
-      const bay = bays.get(i), bayTop = i * height + origin + offset;
-      for (const part of bay.parts) {
-        const x = part.x + (viewportWidth - width) / 2, top = bayTop + part.y;
-        setActive(bay, part, allowMotion && visible.some(item =>
-          x + part.rx > item.left && x - part.rx < item.left + item.width &&
-          top + part.ry > Math.max(item.top, y) && top - part.ry < Math.min(item.top + item.height, y + viewHeight)));
-      }
-    }
-    for (const i of bays.keys()) if (!wanted.has(i)) unmount(i);
-    move();
-  }
-
-  function schedule() {
-    if (!root) return;
-    if (!nativeScroll && !scrollFrame) scrollFrame = requestAnimationFrame(move);
-    if (!layoutTimer) layoutTimer = setTimeout(layout, 85);
-  }
-
-  function refresh() {
-    clearTimeout(layoutTimer);
-    layout();
-  }
-
-  window.addEventListener('scroll', schedule, {passive: true});
-  window.addEventListener('resize', refresh, {passive: true});
-  document.addEventListener('visibilitychange', refresh);
-  media.addEventListener('change', refresh);
-  const observer = new MutationObserver(refresh);
-  observer.observe(document.documentElement, {attributes: true, attributeFilter: ['data-motion']});
-
-  function sync(items, warming = []) {
-    apertures = items.filter(positive);
-    warm = warming.filter(positive);
-    refresh();
-  }
-
-  function prepared(rect) {
-    if (!rect || !plane) return false;
-    const y = scrollY, offset = offsetAt(y);
-    const top = Math.max(rect.top, y), bottom = Math.min(rect.top + rect.height, y + innerHeight);
-    const first = Math.floor((top - offset - origin) / height);
-    const last = Math.floor((bottom - offset - origin) / height);
-    for (let i = first; i <= last && top < bottom; i++) {
-      if (!bays.get(i)?.ready) return false;
-    }
-    return true;
-  }
-
-  return {sync, prepared};
+  updateTransforms();trim();
+ }
+ let items=[],warmItems=[],scheduled=false;
+ function schedule(){if(scheduled||disposed||(!items.length&&!warmItems.length))return;scheduled=true;workTimer=setTimeout(()=>{scheduled=false;layout(items);},100);}
+ function scroll(){if(!items.length&&!warmItems.length)return;lastScroll=performance.now();if(!nativeScroll)updateTransforms();schedule();}
+ function resize(){layout(items,true);}
+ const observer=new MutationObserver(()=>layout(items,true));observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-motion']});
+ window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('resize',resize,{passive:true});
+ const media=matchMedia('(prefers-reduced-motion: reduce)');media.addEventListener('change',resize);
+ function sync(next,warm=[]){items=next;warmItems=warm;layout(items,true);}
+ function destroy(){disposed=true;clearTimeout(workTimer);observer.disconnect();media.removeEventListener('change',resize);window.removeEventListener('scroll',scroll);window.removeEventListener('resize',resize);resetAssets();views.clear();}
+ // A bounded readiness check for the first exposed viewport section.
+ function prepared(rect){const v=views.get('world');if(!v||!rect||failed)return false;const sy=scrollY,h=innerHeight,top=Math.max(rect.top,sy),bottom=Math.min(rect.top+rect.height,sy+h);if(bottom<=top)return true;
+  for(const p of v.planes){const offset=(1-p.speed)*sy,reach=p.layer===-2?2:1,lo=Math.floor((top-offset)/SPAN)-reach,hi=Math.floor((bottom-offset)/SPAN)+reach;for(let i=lo;i<=hi;i++){const t=p.tiles.get(i);if(!t||!t.loaded||t.waiting||t.decoding)return false;}}return true;}
+ return {sync,destroy,prepared};
 }

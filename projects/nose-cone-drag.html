@@ -27,6 +27,15 @@
 #cfd-workflow .rocket-flow-image{max-width:980px;margin:22px auto 0}.rocket-flow-image .image-link{display:block;background:#0b1525}.rocket-flow-image .image-link img{width:100%;height:auto;max-height:none;object-fit:contain}.rocket-velocity-image .image-link{background:#101b29}.rocket-velocity-image img{max-height:none!important;height:auto!important}
 .gantry-demo svg{max-width:660px;margin:0 auto}.gantry-demo .portfolio-controls{justify-content:center}
 @media(max-width:600px){.rocket-hero-cad .image-link{grid-template-columns:1fr}.rocket-hero-cad .image-link img:not(:first-child){display:none}.portfolio-chart-svg text{font-size:15px}.portfolio-enhanced{padding:12px}.portfolio-controls label{min-width:110px}}
+
+.chart-tip{min-width:min(182px,calc(100% - 8px));max-width:calc(100% - 8px);padding:9px 11px;font-variant-numeric:tabular-nums;box-shadow:0 6px 20px #0005}
+.chart-tip-heading{font-weight:700;margin-bottom:2px}.chart-tip-profile{color:var(--muted);margin-bottom:6px}
+.chart-tip-row{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:7px;margin-top:4px}
+.chart-tip-dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}.chart-tip-dot.chart-cfd{background:#e69b52}
+.portfolio-chart-svg .chart-series-line{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.portfolio-chart-svg .chart-series-line.is-active{stroke-width:3.6}
+.portfolio-chart-svg .chart-hover-guide{stroke:var(--muted);stroke-dasharray:4 4;opacity:.75}
+.portfolio-chart-svg .chart-hover-point{stroke:var(--panel);stroke-width:2}
 </style><style>
 .morph-heading,.morph-bottom{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 20px}.morph-heading h2{font-size:1.3rem;margin:0}.morph-heading .eyebrow{margin:0 0 5px}.rocket-morph{background:var(--panel);max-width:970px;margin-inline:auto}.morph-stage{background:radial-gradient(ellipse at center,#263c4a,#111c29);overflow:hidden}.morph-stage canvas{width:100%;height:auto;display:block}.morph-stage img{width:100%;max-height:300px;object-fit:contain}.morph-controls{display:grid;grid-template-columns:minmax(100px,1fr) 2fr minmax(100px,1fr);gap:16px;padding:15px 20px}.morph-controls label{display:grid;gap:5px;font-size:.8rem;color:var(--muted)}.morph-controls select{background:var(--bg2);border:1px solid var(--stroke);border-radius:6px;padding:7px;color:var(--ink);font:inherit}.morph-controls input{width:100%;accent-color:var(--accent)}.morph-controls output{font-variant-numeric:tabular-nums}.morph-bottom{border-top:1px solid var(--stroke);font-size:.76rem;color:var(--muted)}.morph-bottom .btn{min-height:36px;padding:7px 12px}.chart-stage{position:relative;max-width:790px;margin:8px auto}.chart-tip{pointer-events:none;position:absolute;background:var(--bg2);color:var(--ink);border:1px solid var(--stroke);border-radius:6px;padding:7px 9px;font-size:.75rem;box-shadow:0 5px 15px #0004;max-width:95%;z-index:3}.portfolio-chart-table{overflow:visible!important;max-height:none!important}.portfolio-chart-table th{position:static!important}.portfolio-chart-table table{table-layout:fixed}.portfolio-chart-table :is(td,th){white-space:normal!important;padding:5px 8px!important}.portfolio-chart-readout{min-height:0!important}.portfolio-enhanced[data-initial-mode]{max-width:900px}.portfolio-enhanced[data-initial-mode] .portfolio-controls{margin:9px 0}.portfolio-chart-svg text{font-size:10px!important}.portfolio-enhanced[data-initial-mode] .portfolio-chart-table{max-width:790px;margin:12px auto}.portfolio-enhanced[data-initial-mode] .portfolio-chart-readout{max-width:790px;margin:auto}.portfolio-enhanced[data-initial-mode] h3{font-size:1.15rem}
 @media(max-width:600px){.morph-controls{grid-template-columns:1fr 1fr;padding:12px}.morph-controls label:nth-child(2){grid-column:1/-1;grid-row:2}.morph-heading,.morph-bottom{padding:12px}.portfolio-chart-svg text{font-size:12px!important}.chart-tip{font-size:.67rem}.portfolio-chart-table table{font-size:.73rem!important}}
@@ -61,24 +70,190 @@
 <dialog class="lightbox" id="lightbox" aria-label="Expanded engineering image"><button class="lightbox-dismiss" type="button" data-lightbox-close aria-label="Close image">Close ×</button><img alt="" data-lightbox-image><p data-lightbox-caption></p></dialog>
 <script>(()=>{const source={"names":["Blunt","Hemisphere","Biconic","Conic","Bowed","Elliptical","Parabolic","Ogive"],"measured":[[20,0,0,0,0,0,0,0,0],[30,0.01,0,0,0.01,0,0,0,0],[40,0.02,0,0,0.01,0.01,0,0,0],[50,0.03,0.01,0.01,0.02,0.01,0.01,0.01,0.01],[60,0.04,0.02,0.02,0.02,0.01,0.01,0.01,0.01],[70,0.06,0.02,0.03,0.03,0.02,0.02,0.02,0.02],[80,0.09,0.03,0.04,0.04,0.03,0.03,0.03,0.03],[90,0.11,0.04,0.05,0.05,0.04,0.04,0.04,0.04],[100,0.14,0.05,0.06,0.06,0.06,0.06,0.05,0.06],[110,0.17,0.08,0.08,0.08,0.07,0.08,0.06,0.07],[120,0.21,0.09,0.1,0.1,0.09,0.09,0.08,0.09]],"cfd":[[20,0.00321495188,0.00184143418,0.00108542985,0.00147670155,0.00153606132,0.00151259145,0.00142117701,0.00151452238],[30,0.00712230156,0.00398487028,0.00245337554,0.00317871626,0.00324256425,0.00324052405,0.00303711239,0.00324624799],[40,0.0125212718,0.006921056,0.00437839524,0.00549521078,0.00555284201,0.0055757205,0.00522688549,0.00559200433],[50,0.01941663,0.010607207,0.00683835226,0.00842618061,0.00849450835,0.00850206614,0.00796448893,0.00852652806],[60,0.0278072914,0.0150980305,0.0098513541,0.011921026,0.0119848547,0.0120205164,0.0112838924,0.0120958743],[70,0.0376891185,0.0203998366,0.0134279171,0.0160145069,0.0160665248,0.0161301374,0.0150917077,0.0162256003],[80,0.0490529338,0.026405509,0.0174886154,0.0207194692,0.0207370856,0.0208186117,0.0194848503,0.0209704334],[90,0.061952319,0.0332199144,0.022176082,0.02594985,0.0259310517,0.0260461281,0.0245210549,0.0263367255],[100,0.0763679779,0.0409602707,0.0273719531,0.0318641786,0.0317193517,0.0319754708,0.0299291105,0.0322085835],[110,0.0922585566,0.0493882669,0.033069038,0.0383318853,0.0380968241,0.0385037348,0.0359325385,0.0387086435],[120,0.10965568,0.0586193188,0.0393505671,0.0453055598,0.0449269451,0.0455558742,0.042531654,0.0458926608]],"re":[[20,11419.637273295808,11419.637273295808,11419.637273295808,11419.637273295808,11419.637273295808,11419.637273295808,11419.637273295808,11419.637273295808],[30,17129.455909943714,17129.455909943714,17129.455909943714,17129.455909943714,17129.455909943714,17129.455909943714,17129.455909943714,17129.455909943714],[40,22839.274546591616,22839.274546591616,22839.274546591616,22839.274546591616,22839.274546591616,22839.274546591616,22839.274546591616,22839.274546591616],[50,28549.09318323952,28549.09318323952,28549.09318323952,28549.09318323952,28549.09318323952,28549.09318323952,28549.09318323952,28549.09318323952],[60,34258.91181988743,34258.91181988743,34258.91181988743,34258.91181988743,34258.91181988743,34258.91181988743,34258.91181988743,34258.91181988743],[70,39968.73045653533,39968.73045653533,39968.73045653533,39968.73045653533,39968.73045653533,39968.73045653533,39968.73045653533,39968.73045653533],[80,45678.54909318323,45678.54909318323,45678.54909318323,45678.54909318323,45678.54909318323,45678.54909318323,45678.54909318323,45678.54909318323],[90,51388.36772983114,51388.36772983114,51388.36772983114,51388.36772983114,51388.36772983114,51388.36772983114,51388.36772983114,51388.36772983114],[100,57098.18636647904,57098.18636647904,57098.18636647904,57098.18636647904,57098.18636647904,57098.18636647904,57098.18636647904,57098.18636647904],[110,62808.00500312696,62808.00500312696,62808.00500312696,62808.00500312696,62808.00500312696,62808.00500312696,62808.00500312696,62808.00500312696],[120,68517.82363977486,68517.82363977486,68517.82363977486,68517.82363977486,68517.82363977486,68517.82363977486,68517.82363977486,68517.82363977486]],"measuredCd":[[20,null,null,null,null,null,null,null,null],[30,1.241914830459388,null,null,1.241914830459388,null,null,null,null],[40,1.3971541842668118,null,null,0.6985770921334059,0.6985770921334059,null,null,null],[50,1.341268016896139,0.4470893389653797,0.4470893389653797,0.8941786779307594,0.4470893389653797,0.4470893389653797,0.4470893389653797,0.4470893389653797],[60,1.241914830459388,0.620957415229694,0.620957415229694,0.620957415229694,0.310478707614847,0.310478707614847,0.310478707614847,0.310478707614847],[70,1.368640833567489,0.456213611189163,0.6843204167837444,0.6843204167837444,0.456213611189163,0.456213611189163,0.456213611189163,0.456213611189163],[80,1.5717984573001633,0.5239328191000544,0.6985770921334059,0.6985770921334059,0.5239328191000544,0.5239328191000544,0.5239328191000544,0.5239328191000544],[90,1.5178959038948074,0.5519621468708391,0.6899526835885489,0.6899526835885489,0.5519621468708391,0.5519621468708391,0.5519621468708391,0.5519621468708391],[100,1.5648126863788292,0.5588616737067247,0.6706340084480695,0.6706340084480695,0.6706340084480695,0.6706340084480695,0.5588616737067247,0.6706340084480695],[110,1.5703551162007137,0.7389906429179829,0.7389906429179829,0.7389906429179829,0.6466168125532351,0.7389906429179829,0.5542429821884871,0.6466168125532351],[120,1.630013214977947,0.6985770921334058,0.7761967690371177,0.7761967690371177,0.6985770921334058,0.6985770921334058,0.620957415229694,0.6985770921334058]],"cfdCd":[[20,0.8983566942716906,0.5145534939277852,0.3033025713311196,0.4126359498991573,0.4292229001056804,0.4226646946907408,0.3971206812210593,0.42320425607654605],[30,0.8845291934368035,0.4948869498188855,0.30468834678123097,0.39476948651164007,0.4026988630792423,0.402445487615532,0.3771834918912957,0.40315635221299795],[40,0.8747073643856018,0.48348911749724616,0.3058646614969946,0.38388283673525453,0.38790882244220165,0.389507061343862,0.3651382466518493,0.39064461240488146],[50,0.8680968271635361,0.47423691658989486,0.30573543915358103,0.37672555189278,0.3797804123037399,0.3801183130372538,0.3560838090910784,0.3812119794015162],[60,0.863357189614145,0.46876169971695425,0.30586356892242245,0.3701224745922989,0.3721042198207725,0.3732114396735074,0.3503408329216995,0.37555114201356427],[70,0.8597144426710644,0.46533415614774276,0.30629992754698565,0.3653018012131384,0.3664883649134122,0.3679394116115688,0.3442521234414148,0.3701169853287483],[80,0.8566813963654115,0.46115709233806196,0.30542865228928756,0.36185366360709165,0.3621613239442381,0.36358513059101255,0.340291751580718,0.3662366096337313],[90,0.8548833749716769,0.4584033817772376,0.3060089457475943,0.3580833729244061,0.35782397417376804,0.3594119195937222,0.3383673526535427,0.36342188871319936],[100,0.8535827189358431,0.4578225087776503,0.3059427104417594,0.35615336367371997,0.35453459959908484,0.35739730257697006,0.3345246557316702,0.3600028576506559],[110,0.8522276257064889,0.45621833886294916,0.3054713706537401,0.3540863070263172,0.3519149566849038,0.3556737466824439,0.3319226215973771,0.35756656683185],[120,0.8511438452256808,0.45500125855716766,0.30543783042798295,0.3516602913617792,0.3487214962932796,0.35360322364701385,0.330129324166046,0.35621735035476376]]};
 for(const section of document.querySelectorAll('[data-initial-mode]')){
- const bars=section.dataset.initialMode==='bars',cd=section.dataset.initialMode==='cd',speed=section.querySelector('[data-speed]'),svg=section.querySelector('.portfolio-chart-svg'),readout=section.querySelector('.portfolio-chart-readout'),tip=section.querySelector('.chart-tip'),buttons=[...section.querySelectorAll('[data-chart-profile]')];let profile=0,cursor=-1,rows=[],i=10;
+ const bars=section.dataset.initialMode==='bars',cd=section.dataset.initialMode==='cd';
+ const speed=section.querySelector('[data-speed]'),svg=section.querySelector('.portfolio-chart-svg');
+ const readout=section.querySelector('.portfolio-chart-readout'),tip=section.querySelector('.chart-tip');
+ const buttons=[...section.querySelectorAll('[data-chart-profile]')];
+ const series=[
+  {key:1,name:'Wind tunnel',className:'chart-measured'},
+  {key:2,name:'CFD',className:'chart-cfd'}
+ ];
  const NS='http://www.w3.org/2000/svg',L=55,R=740,T=25,B=245;
- function draw(tag,attrs,text){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;svg.append(n);return n;}
- const fmt=(v,s)=>v==null?'—':v.toFixed(cd?3:s===1?2:4);
- const x=k=>bars?L+(k+.5)*(R-L)/8:L+k*(R-L)/10;
- function label(k){const r=rows[k];return (bars?r[0]+' · '+source.measured[i][0]+' mph':source.names[profile]+' · '+source.measured[k][0]+' mph'+(cd?' · Re '+Math.round(r[0]).toLocaleString():''))+' | Wind tunnel: '+fmt(r[1],1)+' | CFD: '+fmt(r[2],2)+(cd?'':' lbf');}
- let highlight;
- function focus(k){cursor=k;if(highlight){highlight.setAttribute('x',x(k)-(bars?35:1));highlight.setAttribute('width',bars?70:2);highlight.setAttribute('visibility','visible');}readout.textContent=label(k);}
- function render(){i=speed?+speed.value:10;const a=cd?source.measuredCd:source.measured,b=cd?source.cfdCd:source.cfd;rows=bars?source.names.map((name,k)=>[name,a[i][k+1],b[i][k+1]]):a.map((row,k)=>[cd?source.re[k][1]:row[0],row[profile+1],b[k][profile+1]]);
- if(speed){section.querySelector('[data-speed-text]').textContent=source.measured[i][0]+' mph';speed.style.setProperty('--fill',i*10+'%');}
- svg.replaceChildren();const max=cd?1.8:.24,y=v=>B-v/max*(B-T);
- for(let k=0;k<=6;k++){const v=max*k/6,py=y(v);draw('line',{x1:L,x2:R,y1:py,y2:py,class:'chart-grid'});draw('text',{x:L-8,y:py+4,'text-anchor':'end'},v.toFixed(cd?1:2));}
- draw('text',{x:L,y:13},cd?'Drag coefficient, Cd':'Drag force (lbf)');
- highlight=draw('rect',{x:0,y:T,width:0,height:B-T,fill:'var(--accent)',opacity:bars?.12:.5,visibility:'hidden'});
- for(let s=1;s<=2;s++){const cls=s===1?'chart-measured':'chart-cfd';if(!bars){let d='',started=false;rows.forEach((r,k)=>{if(r[s]==null){started=false;return;}d+=(started?' L':' M')+x(k)+' '+y(r[s]);started=true;});draw('path',{d,class:cls,'stroke-width':2.2,style:'fill:none'});}rows.forEach((r,k)=>{if(r[s]==null)return;const px=x(k),py=y(r[s]);if(bars)draw('rect',{x:px+(s===1?-19:2),y:py,width:17,height:Math.max(0,B-py),rx:2,class:cls});else draw('circle',{cx:px,cy:py,r:3.6,class:cls});});}
- rows.forEach((r,k)=>{if(!bars&&k%2)return;draw('text',{x:x(k),y:B+20,'text-anchor':'middle'},bars?r[0]:cd?Math.round(r[0]/1000)+'k':r[0]);});draw('text',{x:(L+R)/2,y:288,'text-anchor':'middle'},bars?'Nose shape':cd?'Reynolds number':'Speed (mph)');if(cursor>=0)focus(cursor);else readout.textContent='Hover or use the arrow keys to inspect the data.';
+ const max=cd?1.8:.24,step=(R-L)/(bars?8:10);
+ let profile=0,cursor=-1,rows=[],i=10,highlight,active=null;
+ const x=k=>L+(k+(bars?.5:0))*step;
+ const y=v=>B-v/max*(B-T);
+ const fmt=(v,s)=>v==null?'Unavailable':v.toFixed(cd?3:s===1?2:4)+(cd?'':' lbf');
+
+ function draw(tag,attrs,text){
+  const node=document.createElementNS(NS,tag);
+  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+  if(text!==undefined)node.textContent=text;
+  svg.append(node);
+  return node;
  }
- buttons.forEach((button,k)=>button.addEventListener('click',()=>{profile=k;buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===k)));render();}));speed?.addEventListener('input',render);
- const hover=e=>{const rect=svg.getBoundingClientRect(),v=(e.clientX-rect.left)*760/rect.width,k=Math.max(0,Math.min(bars?7:10,bars?Math.floor((v-L)/(R-L)*8):Math.round((v-L)/(R-L)*10)));focus(k);const box=svg.parentElement.getBoundingClientRect();tip.textContent=label(k);tip.hidden=false;tip.style.left=Math.max(4,Math.min(e.clientX-box.left+12,box.width-tip.offsetWidth-4))+'px';tip.style.top=Math.max(0,e.clientY-box.top-tip.offsetHeight-10)+'px';};
- svg.addEventListener('pointermove',hover);svg.addEventListener('pointerdown',hover);svg.addEventListener('pointerleave',()=>{tip.hidden=true;highlight.setAttribute('visibility','hidden');});svg.setAttribute('tabindex','0');svg.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();focus(Math.max(0,Math.min(bars?7:10,cursor+(e.key==='ArrowRight'?1:-1))));});render();
-}})();</script><script src="../rocket-point-cloud.js?v=7"></script></body></html>
+
+ function html(tag,className,text){
+  const node=document.createElement(tag);
+  if(className)node.className=className;
+  if(text!==undefined)node.textContent=text;
+  return node;
+ }
+
+ function setActive(next){
+  if(active===next)return;
+  active?.line?.classList.remove('is-active');
+  active=next;
+  active?.line?.classList.add('is-active');
+ }
+
+ function tooltip(k,clientX,clientY){
+  const row=rows[k],sample=bars?i:k;
+  const name=bars?row[0]:source.names[profile];
+  const condition=source.measured[sample][0]+' mph'+(cd?' · Re '+Math.round(row[0]).toLocaleString('en-US'):'');
+  highlight.setAttribute(bars?'x':'x1',x(k)-(bars?35:0));
+  if(!bars)highlight.setAttribute('x2',x(k));
+  highlight.setAttribute('visibility','visible');
+  for(const s of series){
+   if(!bars){
+    s.marker.setAttribute('cx',x(k));
+    s.marker.setAttribute('cy',y(row[s.key]??0));
+    s.marker.setAttribute('visibility',row[s.key]==null?'hidden':'visible');
+   }
+  }
+  if(cursor!==k||tip.hidden){
+   const header=html('div','chart-tip-heading',condition);
+   tip.replaceChildren(header,html('div','chart-tip-profile',name));
+   for(const s of series){
+    const item=html('div','chart-tip-row');
+    item.append(html('i','chart-tip-dot '+s.className),html('span','',s.name),html('strong','',fmt(row[s.key],s.key)));
+    tip.append(item);
+   }
+   readout.textContent=name+' · '+condition+' | '+series.map(s=>s.name+': '+fmt(row[s.key],s.key)).join(' | ');
+  }
+  cursor=k;
+  tip.hidden=false;
+  const box=svg.parentElement.getBoundingClientRect();
+  const right=clientX-box.left+14,left=clientX-box.left-tip.offsetWidth-14;
+  const top=clientY-box.top-tip.offsetHeight-12;
+  tip.style.left=Math.max(4,Math.min(right+tip.offsetWidth<=box.width?right:left,box.width-tip.offsetWidth-4))+'px';
+  tip.style.top=Math.max(4,Math.min(top>=4?top:clientY-box.top+12,box.height-tip.offsetHeight-4))+'px';
+ }
+
+ function dismiss(){
+  tip.hidden=true;
+  highlight.setAttribute('visibility','hidden');
+  for(const s of series)s.marker?.setAttribute('visibility','hidden');
+  setActive(null);
+ }
+
+ function render(){
+  i=speed?+speed.value:10;
+  const a=cd?source.measuredCd:source.measured,b=cd?source.cfdCd:source.cfd;
+  rows=bars?source.names.map((name,k)=>[name,a[i][k+1],b[i][k+1]]):
+   a.map((row,k)=>[cd?source.re[k][1]:row[0],row[profile+1],b[k][profile+1]]);
+  if(speed){
+   section.querySelector('[data-speed-text]').textContent=source.measured[i][0]+' mph';
+   speed.style.setProperty('--fill',i*10+'%');
+  }
+  setActive(null);
+  svg.replaceChildren();
+  for(let k=0;k<=6;k++){
+   const v=max*k/6,py=y(v);
+   draw('line',{x1:L,x2:R,y1:py,y2:py,class:'chart-grid'});
+   draw('text',{x:L-8,y:py+4,'text-anchor':'end'},v.toFixed(cd?1:2));
+  }
+  draw('text',{x:L,y:13},cd?'Drag coefficient, Cd':'Drag force (lbf)');
+  highlight=bars?draw('rect',{x:0,y:T,width:70,height:B-T,fill:'var(--accent)',opacity:.12,visibility:'hidden'}):
+   draw('line',{y1:T,y2:B,class:'chart-hover-guide',visibility:'hidden'});
+  for(const s of series){
+   if(!bars){
+    let d='',started=false;
+    rows.forEach((r,k)=>{
+     if(r[s.key]==null){started=false;return;}
+     d+=(started?' L':' M')+x(k)+' '+y(r[s.key]);
+     started=true;
+    });
+    s.line=draw('path',{d,class:s.className+' chart-series-line'});
+   }
+   rows.forEach((r,k)=>{
+    if(r[s.key]==null)return;
+    const px=x(k),py=y(r[s.key]);
+    if(bars)draw('rect',{x:px+(s.key===1?-19:2),y:py,width:17,height:Math.max(0,B-py),rx:2,class:s.className});
+    else draw('circle',{cx:px,cy:py,r:3.6,class:s.className});
+   });
+  }
+  if(!bars)for(const s of series){
+   s.marker=draw('circle',{r:6,class:s.className+' chart-hover-point',visibility:'hidden'});
+  }
+  rows.forEach((r,k)=>{
+   if(!bars&&k%2)return;
+   draw('text',{x:x(k),y:B+20,'text-anchor':'middle'},bars?r[0]:cd?Math.round(r[0]/1000)+'k':r[0]);
+  });
+  draw('text',{x:(L+R)/2,y:288,'text-anchor':'middle'},bars?'Nose shape':cd?'Reynolds number':'Speed (mph)');
+  cursor=-1;
+  dismiss();
+  readout.textContent='Hover, tap, or use the arrow keys to inspect the data.';
+ }
+
+ // Look for the nearest visible segment in screen pixels, including isolated
+ // samples. Missing values never create a segment across a gap.
+ function nearestSeries(point,matrix){
+  let closest=null,best=10;
+  for(const s of series){
+   let previous=null;
+   rows.forEach((row,k)=>{
+    if(row[s.key]==null){previous=null;return;}
+    const end=new DOMPoint(x(k),y(row[s.key])).matrixTransform(matrix);
+    const start=previous??end,dx=end.x-start.x,dy=end.y-start.y;
+    const length=dx*dx+dy*dy;
+    const fraction=length?Math.max(0,Math.min(1,((point.x-start.x)*dx+(point.y-start.y)*dy)/length)):0;
+    const distance=Math.hypot(point.x-start.x-dx*fraction,point.y-start.y-dy*fraction);
+    if(distance<best){best=distance;closest=s;}
+    previous=end;
+   });
+  }
+  return closest;
+ }
+
+ function hover(e){
+  const matrix=svg.getScreenCTM();
+  if(!matrix)return;
+  const point=new DOMPoint(e.clientX,e.clientY);
+  const local=point.matrixTransform(matrix.inverse());
+  if(local.x<L-1||local.x>R+1||local.y<T-1||local.y>B+1){dismiss();return;}
+  const column=(local.x-L)/step;
+  const k=Math.max(0,Math.min(rows.length-1,bars?Math.floor(column):Math.round(column)));
+  setActive(bars?null:nearestSeries(point,matrix));
+  const anchor=new DOMPoint(x(k),local.y).matrixTransform(matrix);
+  tooltip(k,anchor.x,anchor.y);
+ }
+
+ buttons.forEach((button,k)=>button.addEventListener('click',()=>{
+  profile=k;
+  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===k)));
+  render();
+ }));
+ speed?.addEventListener('input',render);
+ svg.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')hover(e);});
+ svg.addEventListener('pointerdown',hover);
+ svg.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')dismiss();});
+ svg.addEventListener('pointercancel',dismiss);
+ svg.addEventListener('blur',dismiss);
+ document.addEventListener('pointerdown',e=>{if(!tip.hidden&&!svg.contains(e.target))dismiss();});
+ svg.setAttribute('tabindex','0');
+ tip.setAttribute('aria-hidden','true');
+ svg.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){dismiss();return;}
+  if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();
+  const k=cursor<0?0:Math.max(0,Math.min(rows.length-1,cursor+(e.key==='ArrowRight'?1:-1)));
+  const matrix=svg.getScreenCTM();
+  if(!matrix)return;
+  const anchor=new DOMPoint(x(k),T+12).matrixTransform(matrix);
+  setActive(null);
+  tooltip(k,anchor.x,anchor.y);
+ });
+ render();
+}
+})();</script><script src="../rocket-point-cloud.js?v=7"></script></body></html>

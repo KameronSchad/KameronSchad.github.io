@@ -27,7 +27,7 @@ export function createClockworkCompositor(){
  function finishAsset(m){
   if(!inFlight||inFlight.key!==m.key)return;const e=assets.get(m.key);inFlight=null;
   if(e){
-   if(m.type==='assetError'){e.failed=true;console.warn('Clockwork asset unavailable',m.message);}
+   if(m.type==='assetError'){e.failed=true;for(const cb of e.listeners)cb(null);console.warn('Clockwork asset unavailable',m.message);}
    else{e.data={...m,url:URL.createObjectURL(m.blob)};delete e.data.blob;e.used=performance.now();for(const cb of e.listeners)cb(e.data);}
    e.listeners.clear();
   }
@@ -64,7 +64,7 @@ export function createClockworkCompositor(){
   let e=assets.get(key);
   if(!e){e={refs:0,listeners:new Set(),used:performance.now(),data:null,failed:false};assets.set(key,e);pending.set(key,{key,message:{...message,key},priority});}
   e.refs++;e.used=performance.now();
-  if(e.data)listener(e.data);else if(!e.failed){e.listeners.add(listener);const p=pending.get(key);if(p)p.priority=Math.min(p.priority,priority);}
+  if(e.data||e.failed)listener(e.data);else{e.listeners.add(listener);const p=pending.get(key);if(p)p.priority=Math.min(p.priority,priority);}
   start();pump();return ()=>{e.listeners.delete(listener);release(key);};
  }
  function rotateGear(el,g){
@@ -80,7 +80,7 @@ export function createClockworkCompositor(){
   const wrap=make('div','clockwork-gear-anchor');wrap.style.left=px(g.x);wrap.style.top=px(g.y);if(g.large)wrap.classList.add('clockwork-gear-anchor-large');
   el.style.left='0';el.style.top='0';wrap.append(el);tile.node.append(wrap);
   tile.waiting++;const free=acquire(spriteKey(g,tile.layer),{type:'sprite',spec:{n:g.n,material:g.material,style:g.style,layer:tile.layer,large:!!g.large}},priority+.5,data=>{
-   if(!tile.alive)return;tile.waiting=Math.max(0,tile.waiting-1);const size=data.side*g.scale;wrap.style.width=px(size);wrap.style.height=px(size);wrap.style.marginLeft=px(-size/2);wrap.style.marginTop=px(-size/2);el.src=data.url;decodeAsset(el,tile);
+   if(!tile.alive)return;tile.waiting--;if(!data){tile.failed=true;return;}const size=data.side*g.scale;wrap.style.width=px(size);wrap.style.height=px(size);wrap.style.marginLeft=px(-size/2);wrap.style.marginTop=px(-size/2);el.src=data.url;decodeAsset(el,tile);
    if(!tile.animations.some(a=>a.el===el)){const animation=rotateGear(el,g);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:g,animation});schedule();}
   });
   tile.releases.push(free);
@@ -91,7 +91,7 @@ export function createClockworkCompositor(){
   const wrap=make('div','clockwork-fan-anchor'),el=make('img','clockwork-fan-rotor');el.alt='';el.decoding='async';el.draggable=false;
   wrap.style.left=px(f.x);wrap.style.top=px(f.y);wrap.append(el);tile.node.append(wrap);
   tile.waiting++;const free=acquire('fan:axial:deep',{type:'sprite',spec:{kind:'fan',layer:-2}},priority+.5,data=>{
-   if(!tile.alive)return;tile.waiting=Math.max(0,tile.waiting-1);
+   if(!tile.alive)return;tile.waiting--;if(!data){tile.failed=true;return;}
    const size=data.side*f.radius*.735/data.pitch;
    Object.assign(wrap.style,{width:px(size),height:px(size),marginLeft:px(-size/2),marginTop:px(-size/2)});
    el.src=data.url;decodeAsset(el,tile);const animation=rotateGear(el,f);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:f,animation});schedule();
@@ -130,7 +130,14 @@ export function createClockworkCompositor(){
   }
   tile.node.append(source);
  }
- function decodeAsset(img,tile){tile.decoding++;const finish=()=>{tile.decoding=Math.max(0,tile.decoding-1);};if(img.decode)img.decode().then(finish,finish);else if(img.complete)finish();else{img.addEventListener('load',finish,{once:true});img.addEventListener('error',finish,{once:true});}}
+ function decodeAsset(img,tile){
+  tile.decoding++;
+  const finish=()=>{tile.decoding--;};
+  const fail=()=>{tile.failed=true;finish();};
+  if(img.decode)img.decode().then(finish,fail);
+  else if(img.complete)(img.naturalWidth?finish:fail)();
+  else{img.addEventListener('load',finish,{once:true});img.addEventListener('error',fail,{once:true});}
+ }
  function mountTile(plane,index,priority){
   if(plane.tiles.has(index)){
    const queued=pending.get(tileKey(plane.layer,index));
@@ -139,7 +146,7 @@ export function createClockworkCompositor(){
   }
   const node=make('div','clockwork-tile'),tile={node,layer:plane.layer,alive:true,loaded:false,waiting:0,decoding:0,releases:[],animations:[],extraAnimations:[]};node.style.top=px(index*SPAN);node.style.height=px(SPAN);node.style.width=px(width);plane.el.append(node);plane.tiles.set(index,tile);
   const free=acquire(tileKey(plane.layer,index),{type:'tile',w:width,layer:plane.layer,index},priority,data=>{
-   if(!tile.alive)return;
+   if(!tile.alive)return;if(!data){tile.failed=true;return;}
    const pipes=make('img','clockwork-pipe-tile');pipes.alt='';pipes.draggable=false;pipes.decoding='async';pipes.src=data.url;
    node.append(pipes);decodeAsset(pipes,tile);
    for(const f of data.fans||[])addFan(tile,f,priority);
@@ -206,7 +213,8 @@ export function createClockworkCompositor(){
     const lo=Math.floor((top-offset)/SPAN)-reach,hi=Math.floor((bottom-offset)/SPAN)+reach;
     for(let i=lo;i<=hi;i++){
      const tileTop=i*SPAN+offset,tileBottom=tileTop+SPAN;
-     const visible=tileTop<Math.min(bottom,sy+h)&&tileBottom>Math.max(top,sy);
+     const chainReach=p.layer===1&&i%2===0?250:0;
+     const visible=tileTop<Math.min(bottom,sy+h)&&tileBottom+chainReach>Math.max(top,sy);
      const distance=Math.abs(tileTop+SPAN*.5-(sy+h*.5))/SPAN;
      // Finish both halves of a visible pipe run ahead of neighboring tiles
      // or their decorative sprites.
@@ -247,8 +255,26 @@ export function createClockworkCompositor(){
  const media=matchMedia('(prefers-reduced-motion: reduce)');media.addEventListener('change',resize);
  function sync(next,warm=[]){items=next;warmItems=warm;layout(items,true);}
  function destroy(){disposed=true;clearTimeout(workTimer);observer.disconnect();media.removeEventListener('change',resize);window.removeEventListener('scroll',scroll);window.removeEventListener('resize',resize);resetAssets();views.clear();}
- // A bounded readiness check for the first exposed viewport section.
- function prepared(rect){const v=views.get('world');if(!v||!rect||failed)return false;const sy=scrollY,h=innerHeight,top=Math.max(rect.top,sy),bottom=Math.min(rect.top+rect.height,sy+h);if(bottom<=top)return true;
-  for(const p of v.planes){const offset=(1-p.speed)*sy,reach=p.layer===-2?2:1,lo=Math.floor((top-offset)/SPAN)-reach,hi=Math.floor((bottom-offset)/SPAN)+reach;for(let i=lo;i<=hi;i++){const t=p.tiles.get(i);if(!t||!t.loaded||t.waiting||t.decoding)return false;}}return true;}
- return {sync,destroy,prepared};
+ // Only material that can cover the exposed viewport holds a panel in
+ // place. Farther prefetch tiles can finish in the background.
+ function revealReadiness(rect){
+  if(failed)return 'failed';
+  const v=views.get('world');
+  if(!v||!rect)return 'loading';
+  const sy=scrollY,top=Math.max(rect.top,sy),bottom=Math.min(rect.top+rect.height,sy+innerHeight);
+  if(bottom<=top)return 'ready';
+  let loading=false;
+  for(const p of v.planes){
+   const offset=(1-p.speed)*sy,lo=Math.floor((top-offset)/SPAN),hi=Math.ceil((bottom-offset)/SPAN)-1;
+   // A chain belongs to its even tile, but can reach into the odd tile below.
+   const first=p.layer===1&&lo%2!==0&&top-offset-lo*SPAN<250?lo-1:lo;
+   for(let i=first;i<=hi;i++){
+    const tile=p.tiles.get(i);
+    if(tile?.failed)return 'failed';
+    if(!tile?.loaded||tile.waiting||tile.decoding)loading=true;
+   }
+  }
+  return loading?'loading':'ready';
+ }
+ return {sync,destroy,revealReadiness};
 }

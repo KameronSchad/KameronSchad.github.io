@@ -189,6 +189,7 @@ body{font-size:15px;line-height:1.57}
   css.textContent+="\n/* Occasional brief showers; particles are dormant for most of each cycle. */\n.clockwork-spark-source{position:absolute;z-index:6;width:0;height:0;pointer-events:none}\n.clockwork-spark{display:block;position:absolute;top:0;left:0;width:1.5px;height:6px;border-radius:50%;background:linear-gradient(180deg,#b25d23,#f4b160 55%,#ffe2ad);opacity:0;transform-origin:center;animation:clockwork-spark-rain var(--spark-period,22s) linear infinite}\n@keyframes clockwork-spark-rain{0%,.5%{opacity:0;transform:translate3d(0,0,0) scale(.5)}.8%{opacity:.95;transform:translate3d(2px,4px,0) rotate(var(--spark-angle))}.9%{opacity:.82}2.4%{opacity:.65;transform:translate3d(calc(var(--spark-x)*.62),calc(var(--spark-y)*.42),0) rotate(var(--spark-angle))}4.4%{opacity:0;transform:translate3d(var(--spark-x),var(--spark-y),0) rotate(var(--spark-angle)) scale(.4)}100%{opacity:0;transform:translate3d(var(--spark-x),var(--spark-y),0) scale(.4)}}\n.clockwork-tile-idle .clockwork-spark{animation-play-state:paused!important}\n.clockwork-reduced .clockwork-spark{animation:none!important;opacity:0}\n.mesh-screw-debris{width:31px;height:31px;margin:-15.5px 0 0 -15.5px}\n";
   css.textContent+="/* Ventilation fans sit within the deepest riveted wall, never in front of gears. */\n.clockwork-fan-anchor{position:absolute;z-index:4;pointer-events:none;transform-origin:center}\n.clockwork-fan-rotor{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 50%;pointer-events:none}\n";
   css.textContent+=".clockwork-bearing-mount{position:absolute;z-index:2;aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #40352a;border-radius:36%;background:radial-gradient(circle,#100f0e 27%,#5b4a37 32%,#221c17 42%,#42362c 48%,#211d19 67%);box-shadow:4px 8px 13px #080705c2,inset 0 2px 2px #8d6c4538}.clockwork-bearing-mount::before{content:'';position:absolute;top:62%;left:38%;width:24%;height:106%;background:linear-gradient(90deg,#140f0b,#47382b 35%,#241c16 69%,#14100d);border-inline:1px solid #3e3226;border-radius:0 0 4px 4px}";
+  css.textContent+=".mechanical-reveal-status{bottom:65px;margin:0;max-width:calc(100% - 24px);width:max-content;pointer-events:none}";
   document.head.append(css);
   const reduced=()=>document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
   const top=document.createElement('button');top.type='button';top.className='portfolio-top';top.setAttribute('aria-label','Back to top');top.setAttribute('aria-hidden','true');top.tabIndex=-1;top.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V6m-6 6 6-6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';document.body.append(top);
@@ -198,31 +199,54 @@ body{font-size:15px;line-height:1.57}
   // Hidden, reversible mechanical cutaway. Compact navigation links stay clean.
   const screwTargets='.project-card,.skill-panel,.case-facts,.figure-note,.about-experience-callout,.experience-feature,.contact-primary,.portfolio-enhanced,.rocket-morph,.method-card,.capability,.timeline-card,.technical-case,.snippet-card,.settings-panel,.claw-film,.outcome-section,.code-archive';
 
-  const dropped=new Set(),panels=new Map(),particles=new Set(),apertureCache=new Map();let restoreButton=null,chamber=null,chamberLoading=false,chamberFailed=false,debrisId=0;
+  const dropped=new Set(),panels=new Map(),particles=new Set(),apertureCache=new Map();let restoreButton=null,revealStatus=null,chamber=null,chamberLoading=false,chamberFailed=false,debrisId=0;
   const screwIcon='<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8" fill="var(--screw-face)" stroke="var(--screw-rim)" stroke-width="1.15"/><path d="M8.6 5.1h2.8v3.5h3.5v2.8h-3.5v3.5H8.6v-3.5H5.1V8.6h3.5z" fill="var(--screw-slot)" stroke="var(--screw-slot)" stroke-width=".55" stroke-linejoin="round"/></svg>';
 
   function panelRect(el){const r=el.getBoundingClientRect();return {left:r.left+scrollX,top:r.top+scrollY,width:r.width,height:r.height};}
   function requestScene(){if(!chamber)return;const warm=[];for(const [el,state] of panels){if(state.warming&&!dropped.has(el)&&!el.classList.contains('mechanical-fallen'))warm.push(state.warmRect||panelRect(el));}chamber.sync([...apertureCache.values()],warm);}
   function warmPanel(el,state){if(!state.warming){state.warming=true;state.warmRect=panelRect(el);makeScene();requestScene();}}
-  function releaseWhenReady(el,state){const token=state.releaseToken=(state.releaseToken||0)+1,deadline=performance.now()+1400;const check=()=>{if(state.releaseToken!==token||state.removed!==4||!el.isConnected)return;if(chamber?.prepared(state.warmRect)||chamberFailed||performance.now()>=deadline){fall(el,state);return;}setTimeout(check,50);};check();}
+  function releaseWhenReady(el,state,instant=false){
+   const token=state.releaseToken=(state.releaseToken||0)+1;
+   state.warmRect=panelRect(el);
+   const deadline=performance.now()+20000;
+   const check=()=>{
+    if(state.releaseToken!==token||state.removed!==4||!el.isConnected)return;
+    const rect=state.warmRect,offscreen=rect.top+rect.height<=scrollY||rect.top>=scrollY+innerHeight;
+    const readiness=chamber?.revealReadiness(rect);
+    if((instant&&offscreen)||readiness==='ready'){fall(el,state,instant);return;}
+    if(chamberFailed||readiness==='failed'||performance.now()>=deadline){
+     chamberFailed=true;
+     revealStatus.textContent='The machinery could not load. Reassemble the panels to try again.';
+     revealStatus.hidden=false;
+     return;
+    }
+    setTimeout(check,50);
+   };
+   check();
+  }
   function makeScene(){
-   if(!restoreButton){restoreButton=document.createElement('button');restoreButton.type='button';restoreButton.className='mechanical-restore';restoreButton.textContent='Reassemble panels ↻';restoreButton.hidden=true;document.body.append(restoreButton);restoreButton.addEventListener('click',restore);}
+   if(!restoreButton){
+    restoreButton=document.createElement('button');restoreButton.type='button';restoreButton.className='mechanical-restore';restoreButton.textContent='Reassemble panels ↻';restoreButton.hidden=true;document.body.append(restoreButton);restoreButton.addEventListener('click',restore);
+    revealStatus=document.createElement('p');revealStatus.className='mechanical-restore mechanical-reveal-status';revealStatus.setAttribute('role','status');revealStatus.hidden=true;document.body.append(revealStatus);
+   }
    if(!chamber&&!chamberLoading&&!chamberFailed){
-    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=16',script?script.src:location.href);
+    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=17',script?script.src:location.href);
     import(url.href).then(m=>{chamber=m.createClockworkCompositor();requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork compositor unavailable',e);}).finally(()=>{chamberLoading=false;});
    }
   }
   function restore(){
    for(const [el,state] of panels){state.releaseToken=(state.releaseToken||0)+1;state.warming=false;state.warmRect=null;state.animation?.cancel();el.classList.remove('mechanical-fallen','mechanical-falling');if(state.inertBefore)el.inert=true;else el.inert=false;for(const s of state.screws){s.classList.remove('removed','unscrewing');s.tabIndex=0;s.style.removeProperty('--turn');s.setAttribute('aria-label','Fastener');}state.removed=0;}
-   dropped.clear();for(const item of apertureCache.values())item.shadow.remove();apertureCache.clear();requestScene();
+   dropped.clear();for(const item of apertureCache.values())item.shadow.remove();apertureCache.clear();
+   if(chamberFailed){chamber?.destroy();chamber=null;chamberFailed=false;}
+   requestScene();revealStatus.hidden=true;
    for(const e of particles){e.getAnimations().forEach(a=>a.cancel());e.remove();}particles.clear();restoreButton.hidden=true;
   }
   function measureApertures(){
    for(const el of dropped){
-    if(el.parentElement?.closest('.mechanical-fallen')){apertureCache.get(el)?.shadow.remove();apertureCache.delete(el);continue;}
-    const r=el.getBoundingClientRect();let item=apertureCache.get(el);
+    if(el.parentElement?.closest('.mechanical-fallen,.mechanical-falling')){apertureCache.get(el)?.shadow.remove();apertureCache.delete(el);continue;}
+    const rect=el.classList.contains('mechanical-falling')?panels.get(el).warmRect:panelRect(el);let item=apertureCache.get(el);
     if(!item){const shadow=document.createElement('div');shadow.className='mechanical-aperture';shadow.setAttribute('aria-hidden','true');document.body.append(shadow);item={shadow};apertureCache.set(el,item);}
-    Object.assign(item,{left:r.left+scrollX,top:r.top+scrollY,width:r.width,height:r.height});
+    Object.assign(item,rect);
     Object.assign(item.shadow.style,{left:item.left+'px',top:item.top+'px',width:item.width+'px',height:item.height+'px'});
    }
    requestScene();
@@ -231,8 +255,11 @@ body{font-size:15px;line-height:1.57}
   if(apertureObserver)apertureObserver.observe(main);
   let bulkRelease=false;
   function fall(el,state,instant=false){
-   makeScene();restoreButton.hidden=false;state.inertBefore=el.inert;el.inert=true;el.classList.add('mechanical-falling');
-   const finish=()=>{el.classList.remove('mechanical-falling');el.classList.add('mechanical-fallen');dropped.add(el);if(!bulkRelease)measureApertures();};
+   makeScene();restoreButton.hidden=false;state.warmRect=panelRect(el);
+   state.inertBefore=el.inert;el.inert=true;el.classList.add('mechanical-falling');
+   // Register the stationary opening before the transform uncovers it.
+   dropped.add(el);if(!bulkRelease)measureApertures();
+   const finish=()=>{el.classList.remove('mechanical-falling');el.classList.add('mechanical-fallen');if(!bulkRelease)measureApertures();};
    if(instant||reduced()||!el.animate){finish();return;}state.animation=el.animate([{transform:'translateY(0) rotate(0)',opacity:1},{transform:'translateY(40px) rotate(3deg)',opacity:1,offset:.22},{transform:'translateY(115vh) rotate(19deg)',opacity:0}],{duration:850,easing:'cubic-bezier(.35,.02,.82,.5)'});state.animation.onfinish=finish;
   }
   function animateDebris(node,x,y,vx,vy,rotation,duration,scale=1){
@@ -319,7 +346,7 @@ body{font-size:15px;line-height:1.57}
    if(filings)for(let i=0;i<3;i++){const flake=document.createElement('span');flake.className='mechanical-debris metal-filing';flake.setAttribute('aria-hidden','true');flake.style.width=(2.5+Math.random()*2.3)+'px';flake.style.height=(.7+Math.random()*.55)+'px';animateDebris(flake,x+(Math.random()-.5)*7,y,(Math.random()-.5)*75,-18-Math.random()*36,360*(Math.random()-.5),720+Math.random()*140,.85);}
   }
   function removeScrew(el,state,s){
-   if(s.classList.contains('removed'))return;warmPanel(el,state);makeScene();const r=s.getBoundingClientRect();s.classList.add('removed');s.tabIndex=-1;s.setAttribute('aria-label','Removed fastener');state.removed++;restoreButton.hidden=false;
+   if(s.classList.contains('removed'))return;const r=s.getBoundingClientRect();s.classList.add('removed');s.tabIndex=-1;s.setAttribute('aria-label','Removed fastener');state.removed++;warmPanel(el,state);restoreButton.hidden=false;
    if(!reduced()&&s.animate)dropFastener(r.left+r.width/2,r.top+r.height/2);if(state.removed===4)releaseWhenReady(el,state);
   }
   document.querySelectorAll(screwTargets).forEach(el=>{if(el.closest('.secondary-work,.project-pagination,.resource-links')||el.querySelector(':scope > .phillips-corners'))return;el.classList.add('portfolio-fastener');const frame=document.createElement('span');frame.className='phillips-corners';const state={removed:0,screws:[]};panels.set(el,state);for(let i=0;i<4;i++){const s=document.createElement('span');s.className='phillips-screw';s.setAttribute('role','button');s.setAttribute('tabindex','0');s.setAttribute('aria-label','Fastener');s.innerHTML=screwIcon;state.screws.push(s);let spinning=false;const activate=()=>{if(spinning||s.classList.contains('removed'))return;spinning=true;if(reduced()||!s.animate){spinning=false;removeScrew(el,state,s);return;}s.classList.add('unscrewing');const face=s.querySelector('svg');const animation=face.animate([{transform:'rotate(0deg)'},{transform:'rotate(-720deg)'}],{duration:390,easing:'cubic-bezier(.2,.6,.4,1)',fill:'none'});animation.onfinish=()=>{spinning=false;if(!s.classList.contains('unscrewing'))return;s.classList.remove('unscrewing');removeScrew(el,state,s);};};s.addEventListener('pointerdown',e=>{e.stopPropagation();});s.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();activate();});s.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();e.stopPropagation();if(!e.repeat)activate();}});frame.append(s);}el.append(frame);});
@@ -337,7 +364,7 @@ body{font-size:15px;line-height:1.57}
      }state.removed=4;
      // Parent apertures already reveal the entire nested assembly.
      if(nested){let p=el.parentElement,covered=false;while(p){if(set.has(p)||p.classList.contains('mechanical-fallen')||p.classList.contains('mechanical-falling')){covered=true;break;}p=p.parentElement;}if(covered){state.inertBefore=el.inert;continue;}}
-     fall(el,state,!visible);
+     state.warming=true;releaseWhenReady(el,state,!visible);
     }
    }finally{bulkRelease=false;measureApertures();}
   });

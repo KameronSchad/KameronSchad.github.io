@@ -154,8 +154,8 @@ export function createClockwork(options={}){
  }
  const envTex=new T.CanvasTexture(envCanvas);envTex.mapping=T.EquirectangularReflectionMapping;envTex.colorSpace=T.SRGBColorSpace;
  const pmrem=new T.PMREMGenerator(renderer),envTarget=pmrem.fromEquirectangular(envTex);bakeScene.environment=envTarget.texture;scene.environment=envTarget.texture;envTex.dispose();pmrem.dispose();
- function bakeView(group,w,h,centerY,opaque=false,dpr=1){
-  const scale=Math.min(dpr,2048/Math.max(w,h));renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false);
+ function bakeView(group,w,h,centerY,opaque=false,dpr=1,maxPixels=2048){
+  const limit=Math.min(maxPixels,renderer.capabilities.maxTextureSize);const scale=Math.min(dpr,limit/Math.max(w,h));renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false);
   renderer.setScissorTest(false);renderer.setViewport(0,0,renderer.domElement.width,renderer.domElement.height);
   renderer.setClearColor(lightTheme?0x29231d:0x100d0b,opaque?1:0);
   bakeCamera.left=-w/2;bakeCamera.right=w/2;bakeCamera.top=h/2;bakeCamera.bottom=-h/2;bakeCamera.position.set(0,centerY,1100);bakeCamera.lookAt(0,centerY,0);bakeCamera.updateProjectionMatrix();
@@ -166,7 +166,8 @@ export function createClockwork(options={}){
  function makeGearSprite(spec,dpr){
   const group=new T.Group(),n=spec.n,r=n*BAKE_MODULE/2,side=Math.ceil(2*(r+BAKE_MODULE+5));
   gear(group,0,0,0,n,BAKE_MODULE,Math.max(7,BAKE_MODULE*2),colors[spec.material],spec.style,0,0);
-  const cv=bakeView(group,side,side,0,false,Math.max(1.4,dpr));disposeBaked(group);return {canvas:cv,side,pitch:r};
+  // Render large wheels at their actual display scale, not a magnified 950px sprite.
+  const giant=n===144;const cv=bakeView(group,side,side,0,false,giant?Math.max(4.8,dpr):Math.max(1.4,dpr),giant?4096:2048);disposeBaked(group);return {canvas:cv,side,pitch:r};
  }
  function tileLayout(w,index,layer){
   const R=random((worldSeed^Math.imul(index+12345,971)^Math.imul(layer+7,13131))|0),G=[],steam=[],lamps=[],chains=[],linkages=[],W=w/2;if(layer===-1)return {gears:G,steam,lamps,chains,linkages,random:R};
@@ -185,8 +186,8 @@ export function createClockwork(options={}){
    const slot=Math.floor(B()*5),chance=B();
    if(index===block*5+slot&&chance<.48){
     const diameter=Math.max(1900,Math.min(2800,w*1.60)),n=144,sc=diameter/(n*module);
-    const side=B()<.5?-1:1,x=side<0?w*.09:w*.91,y=BAKE_SPAN*(.35+B()*.3),angle=side<0?.15:-PI+.15;
-    const start=G.length;addTrain(x,y,[n,24],angle,R()*TAU,.0000045,2,sc);
+    const side=B()<.5?-1:1,radius=diameter/2,visible=Math.min(350,w*(.16+B()*.08)),x=side<0?visible-radius:w+radius-visible,y=BAKE_SPAN*(.18+B()*.64),angle=(side<0?0:PI)+(B()-.5)*.4;
+    const start=G.length;addTrain(x,y,[n,24],angle,R()*TAU,TAU/600000,2,sc);
     G[start].large=true;G[start+1].large=true;
    }
    // Sparse, small distant mechanisms leave negative space around the giant.
@@ -196,10 +197,13 @@ export function createClockwork(options={}){
    }
    return {gears:G,steam,lamps,chains,linkages,random:R};
   }
-  const cols=w<700?2:Math.min(5,Math.max(2,Math.floor(w/300)));
-  for(let row=0;row<2;row++)for(let i=0;i<cols;i++){
-   const x=(i+.40+R()*.20)*w/cols,y=170+row*410+(R()-.5)*120,ns=[nOptions[2+Math.floor(R()*3)],nOptions[Math.floor(R()*2)]];
-   if(layer===1&&R()>.65)ns.push(24);addTrain(x,y,ns,(i%2?2.8:.35)+(R()-.5)*.9,R()*TAU,(.000085+R()*.00008)*(layer===0?.72:1),(i+row+layer)%4);
+  const cols=Math.max(1,Math.min(5,Math.round(w/(260+R()*220))));
+  const rows=R()<.34?1:R()<.60?2:3,offset=R()*.45-.225;
+  for(let row=0;row<rows;row++)for(let i=0;i<cols;i++){
+   if(R()<.19&&cols*rows>2)continue;
+   const x=(i+.15+R()*.70+offset)*w/cols,y=(row+.15+R()*.70)*BAKE_SPAN/rows;
+   const ns=[nOptions[1+Math.floor(R()*4)],nOptions[Math.floor(R()*3)]];if(R()<.30)ns.push(nOptions[Math.floor(R()*3)]);
+   const sc=scale*(.72+R()*.54),dir=R()<.5?-1:1;addTrain(x,y,ns,R()*TAU,R()*TAU,dir*(.000065+R()*.00012)*(layer===0?.72:1),Math.floor(R()*8),sc);
   }
   // Offset sprockets with a closed, external-tangent chain loop. Both wheels
   // turn the same way, with equal chain velocity at their pitch circles.
@@ -216,10 +220,10 @@ export function createClockwork(options={}){
  // Apply atmospheric depth once at bake time, not with layer opacity or
  // expensive live CSS filters. Preserve alpha exactly: solid metal remains
  // solid; only holes and the anti-aliased silhouette are transparent.
- function gradeDepth(source,layer){
+ function gradeDepth(source,layer,giant=false){
   const cv=makeCanvas();cv.width=source.width;cv.height=source.height;const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0);
   const im=ctx.getImageData(0,0,cv.width,cv.height),d=im.data;
-  const [exposure,sat]=layer===-1?[.15,.24]:layer===-2?[.23,.28]:layer===0?[.38,.44]:layer===1?[.61,.63]:[.87,.79];
+  const [exposure,sat]=giant?[.40,.38]:layer===-1?[.15,.24]:layer===-2?[.23,.28]:layer===0?[.38,.44]:layer===1?[.61,.63]:[.87,.79];
   const e=exposure*(lightTheme?1.13:1);
   for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const y=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];for(let k=0;k<3;k++)d[i+k]=Math.min(255,e*(y+(d[i+k]-y)*sat));}
   ctx.putImageData(im,0,0);return cv;
@@ -251,9 +255,9 @@ export function createClockwork(options={}){
   }else{
    // Each pipe enters and leaves its tile at the same lane and diameter.
    // Curved jogs, collars, connected gauges and real relief outlets.
-   const count=layer===-2?2:w<680?(layer===2?2:3):(layer===2?3:4);
+   const laneR=random((worldSeed^Math.imul(layer+13,9137)^0x1fa571)|0),count=layer===-2?2:w<680?2+Math.floor(laneR()*2):2+Math.floor(laneR()*3);
    for(let i=0;i<count;i++){
-    const x=(-.86+i*1.72/(count-1))*W+(layer-1)*27,r=(layer===-2?5:[7,11,15][layer])+(i%2)*2,z=0;
+    const x=(-.86+i*1.72/(count-1)+(laneR()-.5)*.20)*W+(layer-1)*27,r=(layer===-2?5:[7,11,15][layer])+(i%2)*2,z=0;
     const dy=110+R()*180,y1=-dy,y2=y1-225-R()*85,dx=(i%2?-1:1)*(65+R()*90),p={x,z,r,branchX:x+dx,branchY:y1,points:[[x,0,z],[x,y1,z],[x+dx,y1,z],[x+dx,y2,z],[x,y2,z],[x,-S,z]]};
     tube(group,p.points,r,layer===-2?iron:layer===0?(i%2?iron:copper):i%4===3?steel:copper);seam(group,x,0,z,r);
     if(layer>0&&i%2===0){pressureTap(group,p,layer===2?24:19,R()*TAU);}
@@ -268,7 +272,7 @@ export function createClockwork(options={}){
   const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer),.96);
   disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,linkages:layout.linkages};
  }
- async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2),.97),side,pitch};}
+ async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2,spec.n===144),.99),side,pitch};}
 
  return {render,canvas:renderer.domElement,bakeTile,bakeSprite};
 }

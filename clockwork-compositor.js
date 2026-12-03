@@ -11,15 +11,15 @@ function theme(){return document.documentElement.dataset.theme==='light';}
 export function createClockworkCompositor(){
  const views=new Map(),assets=new Map(),pending=new Map();
  const nativeScroll=typeof CSS!=='undefined'&&CSS.supports('animation-timeline: scroll(root block)');
- let worker=null,local=null,ready=false,failed=false,inFlight=null,generation=0,light=theme(),width=0,lastScroll=0,maxScroll=0,workTimer=0,epoch=document.timeline.currentTime||performance.now(),motion=false,disposed=false;
+ let worker=null,local=null,ready=false,failed=false,loading=false,inFlight=null,generation=0,light=theme(),width=0,lastScroll=0,maxScroll=0,workTimer=0,epoch=document.timeline.currentTime||performance.now(),motion=false,disposed=false;
  const activeMotion=()=>document.documentElement.dataset.motion!=='reduce'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
- function release(key){const e=assets.get(key);if(e)e.refs=Math.max(0,e.refs-1);}
+ function release(key){const e=assets.get(key);if(!e)return;e.refs=Math.max(0,e.refs-1);if(!e.refs&&!e.data&&pending.has(key)){pending.delete(key);assets.delete(key);}}
  function trim(){
   const unused=[...assets.entries()].filter(([k,e])=>!e.refs&&e.data&&k.startsWith('t:')).sort((a,b)=>a[1].used-b[1].used);
-  while(unused.length>24){const [k,e]=unused.shift();URL.revokeObjectURL(e.data.url);assets.delete(k);}
+  while(unused.length>36){const [k,e]=unused.shift();URL.revokeObjectURL(e.data.url);assets.delete(k);}
  }
  function resetAssets(){
-  generation++;worker?.terminate();worker=null;local=null;ready=false;failed=false;inFlight=null;pending.clear();
+  generation++;worker?.terminate();worker=null;local=null;ready=false;failed=false;loading=false;inFlight=null;pending.clear();
   for(const v of views.values())clearView(v);for(const e of assets.values())if(e.data)URL.revokeObjectURL(e.data.url);assets.clear();
  }
  function finishAsset(m){
@@ -32,12 +32,12 @@ export function createClockworkCompositor(){
   trim();pump();
  }
  function fallback(g){
-  if(g!==generation||disposed)return;worker?.terminate();worker=null;ready=false;
+  if(g!==generation||disposed||loading)return;worker?.terminate();worker=null;ready=false;loading=true;
   if(inFlight){pending.set(inFlight.key,inFlight);inFlight=null;}
-  import(WORLD_URL).then(m=>{if(g!==generation||disposed)return;local=m.createClockwork({bake:true,lightTheme:light,pixelRatio:Math.min(1.25,devicePixelRatio||1)});ready=true;pump();}).catch(e=>{if(g!==generation)return;failed=true;console.warn('Clockwork asset renderer unavailable',e);});
+  import(WORLD_URL).then(m=>{if(g!==generation||disposed)return;local=m.createClockwork({bake:true,lightTheme:light,pixelRatio:Math.min(1.25,devicePixelRatio||1)});loading=false;ready=true;pump();}).catch(e=>{if(g!==generation)return;loading=false;failed=true;console.warn('Clockwork asset renderer unavailable',e);});
  }
  function start(){
-  if(worker||local||failed||disposed)return;const g=generation;
+  if(worker||local||loading||failed||disposed)return;const g=generation;
   if(typeof Worker!=='function'||typeof OffscreenCanvas!=='function'){fallback(g);return;}
   try{worker=new Worker(WORLD_URL,{type:'module',name:'clockwork-asset-baker'});
    worker.onmessage=e=>{if(g!==generation||disposed)return;const m=e.data;if(m.type==='bakeReady'){ready=true;pump();}else if(m.type==='error')fallback(g);else if(m.type==='asset'||m.type==='assetError')finishAsset(m);};

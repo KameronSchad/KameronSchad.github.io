@@ -174,7 +174,7 @@ for(const section of document.querySelectorAll('[data-initial-mode]')){
      d+=(started?' L':' M')+x(k)+' '+y(r[s.key]);
      started=true;
     });
-    s.line=draw('path',{d,class:s.className+' chart-series-line'});
+    s.line=draw('path',{d,class:s.className+' chart-series-line',style:'fill:none'});
    }
    rows.forEach((r,k)=>{
     if(r[s.key]==null)return;

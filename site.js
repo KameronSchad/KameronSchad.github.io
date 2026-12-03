@@ -181,6 +181,7 @@ body{font-size:15px;line-height:1.57}
   css.textContent+="\n/* Baked clockwork: one shared virtual world behind independently clipped openings. */\n.mechanical-aperture{overflow:hidden!important;background:#211c15;box-shadow:none!important;isolation:isolate}\n.mechanical-aperture::after{content:\"\";position:absolute;inset:0;z-index:9;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 5px 3px #0a0907,inset 0 0 22px 7px #0008,inset 0 0 45px #0004}\n:root[data-theme=\"light\"] .mechanical-aperture{background:#94816b}\n:root[data-theme=\"light\"] .mechanical-aperture::after{box-shadow:inset 0 0 4px 2px #514535bb,inset 0 0 18px 5px #463a2866,inset 0 0 34px #503a2022}\n.clockwork-window{position:absolute;inset:0;overflow:hidden;isolation:isolate;pointer-events:none;background:radial-gradient(ellipse at 45% 35%,#433629,#191510)}\n.clockwork-daylight{background:radial-gradient(ellipse at 45% 35%,#d0c0a4,#89765d)}\n.clockwork-plane{position:absolute;height:1px;overflow:visible;pointer-events:none;will-change:transform;transform:translate3d(0,0,0)}\n.clockwork-plane-0{z-index:0;filter:brightness(.8)}\n.clockwork-plane-1{z-index:1;opacity:.62;filter:brightness(.74)}\n.clockwork-plane-2{z-index:2;opacity:.90;filter:brightness(.90)}\n.clockwork-plane-3{z-index:3}\n.clockwork-daylight .clockwork-plane-0{filter:brightness(.88)}\n.clockwork-daylight .clockwork-plane-1{opacity:.65;filter:brightness(.76)}\n.clockwork-daylight .clockwork-plane-2{opacity:.9;filter:brightness(.94)}\n.clockwork-tile{position:absolute;left:0;overflow:visible}\n.clockwork-window img{display:block!important;max-width:none!important;max-height:none!important;pointer-events:none;user-select:none}\n.clockwork-pipe-tile{position:absolute;inset:0;width:100%;height:100%;z-index:3}\n.clockwork-gear-anchor{position:absolute;z-index:2;pointer-events:none}\n.clockwork-gear-anchor-large{z-index:1;opacity:.84}\n.clockwork-gear{position:absolute;width:100%;height:100%;transform-origin:50% 50%;will-change:transform}\n.clockwork-lamp-halo{position:absolute;z-index:4;width:170px;height:170px;margin:-85px;pointer-events:none;background:radial-gradient(circle,#ffc57528 0,#e49b3c13 34%,transparent 70%);animation:clockwork-glow 7s ease-in-out infinite alternate}\n.clockwork-steam{position:absolute;z-index:5;width:48px;height:48px;margin:-24px;border-radius:50%;background:radial-gradient(circle,#d6d5ca45, #c1c0b51a 40%, transparent 72%);will-change:transform,opacity;animation:clockwork-vapor 5.1s linear infinite}\n.clockwork-daylight .clockwork-steam{background:radial-gradient(circle,#fff9e680,#eee5cf30 45%,transparent 72%)}\n@keyframes clockwork-vapor{0%{transform:translate3d(0,0,0) scale(.38);opacity:0}15%{opacity:.55}75%{opacity:.15}100%{transform:translate3d(21px,-99px,0) scale(2.15);opacity:0}}\n@keyframes clockwork-glow{0%,100%{opacity:.75}40%{opacity:.94}65%{opacity:.81}}\n@keyframes clockwork-parallax{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,var(--clockwork-travel,0px),0)}}\n@supports (animation-timeline:scroll(root block)){.clockwork-native-scroll{animation-name:clockwork-parallax;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(root block);animation-range:0% 100%}}\n.clockwork-reduced :is(.clockwork-steam,.clockwork-lamp-halo){animation:none!important}\n.mechanical-debris{position:fixed;z-index:95;pointer-events:none;will-change:transform,opacity;transform-origin:center;display:block}\n.screw-debris{width:15px;height:21px;margin:-7.5px 0 0 -7.5px;filter:drop-shadow(1px 2px 1px #0006)}\n.screw-debris svg{width:100%;height:100%;display:block}\n.metal-filing{background:linear-gradient(100deg,#43515a,#b9c2c6 48%,#53636e);clip-path:polygon(0 35%,92% 0,100% 50%,20% 100%)}\n";
   css.textContent+="/* Avoid filtering or pre-promoting hundreds of large scrolling sprite surfaces. */.clockwork-plane-0{filter:none}.clockwork-plane-1{filter:none;opacity:.52}.clockwork-plane-2{filter:none;opacity:.82}.clockwork-daylight .clockwork-plane-0{filter:none}.clockwork-daylight .clockwork-plane-1{filter:none;opacity:.64}.clockwork-daylight .clockwork-plane-2{filter:none;opacity:.88}.clockwork-gear{will-change:auto}.clockwork-reduced .clockwork-gear{will-change:auto}";
   css.textContent+="\n/* Deep copper workshop, not a bright illustration. Light mode reveals the\n   same hidden chamber, with a small lift in foreground readability. */\n.mechanical-aperture{background:#100e0c}\n:root[data-theme=\"light\"] .mechanical-aperture{background:#211a15}\n:root[data-theme=\"light\"] .mechanical-aperture::after{box-shadow:inset 0 0 4px 3px #21170fdd,inset 0 0 18px 6px #1b120fa8,inset 0 0 38px #1b120f55}\n.clockwork-window{background:radial-gradient(ellipse at 45% 35%,#2a2119,#0e0c0b)}\n.clockwork-daylight{background:radial-gradient(ellipse at 45% 35%,#3a2e22,#171310)}\n.clockwork-plane-0{opacity:.82}.clockwork-plane-1{opacity:.37}.clockwork-plane-2{opacity:.72}\n.clockwork-daylight .clockwork-plane-0{opacity:.88}.clockwork-daylight .clockwork-plane-1{opacity:.43}.clockwork-daylight .clockwork-plane-2{opacity:.78}\n.clockwork-chain{position:absolute;z-index:2;overflow:visible;pointer-events:none;opacity:.88}\n.clockwork-chain-motion{animation-name:clockwork-chain-feed;animation-iteration-count:infinite;animation-timing-function:linear}\n@keyframes clockwork-chain-feed{from{stroke-dashoffset:0}to{stroke-dashoffset:var(--chain-pitch)}}\n.clockwork-connecting-rod{position:absolute;height:10px;z-index:3;border:1px solid #775a40;border-radius:8px;background:linear-gradient(180deg,#3a291c,#997451 16%,#64472f 40%,#39261b 82%,#896849);box-shadow:0 2px 2px #0009,inset 0 1px 1px #d3ae7d33;box-sizing:border-box}\n.clockwork-connecting-rod .rod-pin{position:absolute;width:15px;height:15px;top:50%;transform:translate(-50%,-50%);border-radius:50%;border:1px solid #70543c;background:radial-gradient(circle at 34% 30%,#ae8b64 0,#71543a 32%,#39271c 57%,#8a6846 67%,#37261b 85%);box-shadow:0 2px 3px #0008}\n.clockwork-connecting-rod .rod-pin:first-child{left:0}.clockwork-connecting-rod .rod-pin:last-child{left:100%}\n.clockwork-reduced .clockwork-chain-motion{animation:none!important}\n.screw-debris-3d{width:15px;height:21px;margin:-7.5px 0 0 -7.5px;transform-style:preserve-3d;transform-origin:50% 48%;backface-visibility:visible}\n.screw-debris-3d .screw-facet{position:absolute;display:block;backface-visibility:visible;transform-origin:center}\n.screw-shank-facet{background:repeating-linear-gradient(12deg,#35434c 0,#aebcc3 .45px,#d4dde0 .8px,#667984 1.25px,#34444e 1.75px)}\n.screw-head-facet{background:linear-gradient(180deg,#c4cdd0 0,#84959e 20%,#485a65 65%,#29343c 100%)}\n.screw-tip-facet{clip-path:polygon(0 0,100% 0,50% 100%);background:linear-gradient(180deg,#80939d,#34434c)}\n.screw-head-disc,.screw-under-disc{position:absolute;left:2.7px;width:9.6px;height:9.6px;border-radius:50%;transform:rotateX(90deg);backface-visibility:visible;box-sizing:border-box;border:1px solid #65757f}\n.screw-head-disc{top:-2.8px;background:radial-gradient(circle at 33% 25%,#dce3e5,#91a2ab 36%,#4c5c66 85%)}\n.screw-head-disc b{position:absolute;inset:1.7px;background:#26343c;clip-path:polygon(36% 0,64% 0,64% 36%,100% 36%,100% 64%,64% 64%,64% 100%,36% 100%,36% 64%,0 64%,0 36%,36% 36%)}\n.screw-under-disc{top:.3px;background:radial-gradient(circle,#3e505a,#7e8c94 52%,#35444f)}\n";
+  css.textContent+=".clockwork-plane-0{opacity:1}.clockwork-plane-1{opacity:.32}.clockwork-plane-2{opacity:.68}.clockwork-plane-3{opacity:1}.clockwork-daylight .clockwork-plane-0{opacity:1}.clockwork-daylight .clockwork-plane-1{opacity:.38}.clockwork-daylight .clockwork-plane-2{opacity:.74}.clockwork-daylight .clockwork-plane-3{opacity:1}.mesh-screw-debris{width:32px;height:32px;margin:-16px 0 0 -16px;pointer-events:none;will-change:transform,opacity;}";
   document.head.append(css);
   const reduced=()=>document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
   const top=document.createElement('button');top.type='button';top.className='portfolio-top';top.setAttribute('aria-label','Back to top');top.setAttribute('aria-hidden','true');top.tabIndex=-1;top.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V6m-6 6 6-6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';document.body.append(top);
@@ -197,7 +198,7 @@ body{font-size:15px;line-height:1.57}
   function makeScene(){
    if(!restoreButton){restoreButton=document.createElement('button');restoreButton.type='button';restoreButton.className='mechanical-restore';restoreButton.textContent='Reassemble panels ↻';restoreButton.hidden=true;document.body.append(restoreButton);restoreButton.addEventListener('click',restore);}
    if(!chamber&&!chamberLoading&&!chamberFailed){
-    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=3',script?script.src:location.href);
+    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=4',script?script.src:location.href);
     import(url.href).then(m=>{chamber=m.createClockworkCompositor();requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork compositor unavailable',e);}).finally(()=>{chamberLoading=false;});
    }
   }
@@ -230,16 +231,55 @@ body{font-size:15px;line-height:1.57}
    const animation=node.animate(points,{duration,easing:'linear',fill:'forwards'});const cleanup=()=>{node.remove();particles.delete(node);};animation.onfinish=cleanup;animation.oncancel=cleanup;
   }
   const px=n=>n.toFixed(2)+'px';
+  // Live, small software 3D renderer. A mesh is projected and shaded at
+  // each frame, rather than rotating a flat image or CSS surface.
+  const screwMesh=(()=>{
+   const faces=[],N=20,TAU=2*Math.PI,ring=(y,r,n=N)=>Array.from({length:n},(_,i)=>[r*Math.cos(i*TAU/n),y,r*Math.sin(i*TAU/n)]);
+   const face=(v,material=0)=>faces.push({v,material});
+   function join(a,b,mat=0){for(let i=0;i<a.length;i++){const j=(i+1)%a.length;face([a[i],a[j],b[j],b[i]],mat);}}
+   const rings=[ring(-9,4.4),ring(-8.1,5.1),ring(-6.6,5.1),ring(-4.6,2.35),ring(7,2.05),ring(9,.45),ring(10,.03)];
+   for(let i=0;i<rings.length-1;i++)join(rings[i],rings[i+1]);
+   // Cross-shaped recessed drive, including bevel walls and recessed floor.
+   const cross=[[-.95,-3.25],[.95,-3.25],[.95,-.95],[3.25,-.95],[3.25,.95],[.95,.95],[.95,3.25],[-.95,3.25],[-.95,.95],[-3.25,.95],[-3.25,-.95],[-.95,-.95]];
+   const angles=[...Array.from({length:40},(_,i)=>i*TAU/40),...cross.map(p=>(Math.atan2(p[1],p[0])+TAU)%TAU)].sort((a,b)=>a-b);
+   function crossRadius(a){const dx=Math.cos(a),dz=Math.sin(a);let best=Infinity;for(let i=0;i<cross.length;i++){const p=cross[i],q=cross[(i+1)%cross.length],ex=q[0]-p[0],ez=q[1]-p[1],den=dx*ez-dz*ex;if(Math.abs(den)<1e-9)continue;const t=(p[0]*ez-p[1]*ex)/den,u=(p[0]*dz-p[1]*dx)/den;if(t>0&&u>=-1e-7&&u<=1+1e-7)best=Math.min(best,t);}return best;}
+   const outer=angles.map(a=>[4.4*Math.cos(a),-9,4.4*Math.sin(a)]),inner=angles.map(a=>{const r=crossRadius(a);return [r*Math.cos(a),-9,r*Math.sin(a)];}),floor=inner.map(p=>[p[0]*.82,-7.7,p[2]*.82]);
+   // Winding for the head is opposite to the shank's underside.
+   join(inner,outer,0);join(floor,inner,1);for(let i=0;i<floor.length;i++)face([[0,-7.7,0],floor[(i+1)%floor.length],floor[i]],2);
+   // Continuous triangular helical thread, not painted stripes.
+   const turns=6.4,steps=144;
+   for(let i=0;i<steps;i++){
+    const section=k=>{const t=k/steps,y=-4.1+t*12.3,a=t*turns*TAU,rr=2.05+.72*Math.min(1,(1-t)*7);return [[2.05*Math.cos(a),y-.53,2.05*Math.sin(a)],[rr*Math.cos(a),y,rr*Math.sin(a)],[2.05*Math.cos(a),y+.53,2.05*Math.sin(a)]];};
+    const p=section(i),q=section(i+1);face([p[0],q[0],q[1],p[1]],0);face([p[1],q[1],q[2],p[2]],0);
+   }
+   return faces;
+  })();
+  let screwFrame=0;const fallingScrews=new Map();
+  function renderScrews(now){
+   screwFrame=0;
+   for(const [node,s] of fallingScrews){
+    if(!node.isConnected){fallingScrews.delete(node);continue;}
+    const t=Math.min(1,(now-s.start)/1100);if(t>=1){node.remove();particles.delete(node);fallingScrews.delete(node);continue;}
+    const ax=.72+t*6.1,ay=s.phase+t*8.1,az=-.5+s.spin*t,cx=Math.cos(ax),sx=Math.sin(ax),cy=Math.cos(ay),sy=Math.sin(ay),cz=Math.cos(az),sz=Math.sin(az);
+    const rotate=p=>{let [x,y,z]=p;[y,z]=[y*cx-z*sx,y*sx+z*cx];[x,z]=[x*cy+z*sy,-x*sy+z*cy];return [x*cz-y*sz,x*sz+y*cz,z];};
+    const polys=[];
+    for(const f of screwMesh){const v=f.v.map(rotate),a=v[0],b=v[1],c=v[2],u=b.map((q,i)=>q-a[i]),w=c.map((q,i)=>q-a[i]);let n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],l=Math.hypot(...n);if(l<1e-9)continue;n=n.map(q=>q/l);const z=v.reduce((sum,p)=>sum+p[2],0)/v.length;
+     // Two-sided facets are depth sorted; directional and specular shading
+     // depend on the actual rotated surface normal, not a sprite gradient.
+     if(n[2]<0)n=n.map(q=>-q);
+     const diffuse=Math.max(0,-.43*n[0]-.51*n[1]+.745*n[2]),spec=Math.pow(Math.max(0,-.22*n[0]-.26*n[1]+.94*n[2]),22);
+     const k=f.material===2?35:f.material===1?65:88,shade=Math.min(245,k+105*diffuse+62*spec);
+     polys.push({v,z,col:'rgb('+Math.round(shade*.91)+','+Math.round(shade*.98)+','+Math.round(shade)+')'});
+    }
+    polys.sort((a,b)=>a.z-b.z);const g=s.ctx;g.clearRect(0,0,64,64);
+    for(const f of polys){g.beginPath();f.v.forEach(([x,y,z],i)=>{const p=2.15*55/(55-z),xx=32+x*p,yy=32+y*p;i?g.lineTo(xx,yy):g.moveTo(xx,yy);});g.closePath();g.fillStyle=f.col;g.fill();g.strokeStyle=f.col;g.lineWidth=.35;g.stroke();}
+    node.style.transform='translate3d('+px(s.vx*t)+','+px(-35*t+480*t*t)+',0)';node.style.opacity=String(t<.8?1:(1-t)*5);
+   }
+   if(fallingScrews.size)screwFrame=requestAnimationFrame(renderScrews);
+  }
   function dropFastener(x,y,filings=true){
-   // A solid ten-sided 3D screw: radial shaft and head facets, a tip, and
-   // a perpendicular Phillips head. No billboard to vanish edge-on.
-   const node=document.createElement('span');node.className='mechanical-debris screw-debris-3d';node.setAttribute('aria-hidden','true');
-   const count=10,facet=(cls,r,h,top)=>{for(let i=0;i<count;i++){const face=document.createElement('i'),angle=360*i/count;face.className='screw-facet '+cls;const width=2*r*Math.tan(Math.PI/count)+.08;
-     Object.assign(face.style,{width:width+'px',height:h+'px',left:(7.5-width/2)+'px',top:top+'px',transform:'rotateY('+angle+'deg) translateZ('+r+'px)',filter:'brightness('+(.63+.40*(.5+.5*Math.cos(i*2*Math.PI/count-.6)))+')'});node.append(face);}};
-   facet('screw-shank-facet',2.05,12,5);facet('screw-head-facet',4.8,3.1,2);facet('screw-tip-facet',2.05,3.2,17);
-   const head=document.createElement('i');head.className='screw-head-disc';head.append(document.createElement('b'));node.append(head);
-   const under=document.createElement('i');under.className='screw-under-disc';node.append(under);
-   animateDebris(node,x,y,(Math.random()-.5)*58,-40,240+Math.random()*280,1050,.94);
+   const node=document.createElement('canvas');node.width=node.height=64;node.className='mechanical-debris mesh-screw-debris';node.setAttribute('aria-hidden','true');node.style.left=x+'px';node.style.top=y+'px';document.body.append(node);particles.add(node);
+   const ctx=node.getContext('2d');if(ctx){fallingScrews.set(node,{ctx,start:performance.now(),phase:Math.random()*6.28,spin:4+Math.random()*3,vx:(Math.random()-.5)*58});if(!screwFrame)screwFrame=requestAnimationFrame(renderScrews);}else{node.remove();particles.delete(node);}
    if(filings)for(let i=0;i<3;i++){const flake=document.createElement('span');flake.className='mechanical-debris metal-filing';flake.setAttribute('aria-hidden','true');flake.style.width=(2.5+Math.random()*2.3)+'px';flake.style.height=(.7+Math.random()*.55)+'px';animateDebris(flake,x+(Math.random()-.5)*7,y,(Math.random()-.5)*75,-18-Math.random()*36,360*(Math.random()-.5),720+Math.random()*140,.85);}
   }
   function removeScrew(el,state,s){

@@ -185,6 +185,7 @@ body{font-size:15px;line-height:1.57}
   css.textContent+="/* Depth is baked into RGB, never simulated with transparency. */\n.clockwork-window .clockwork-plane,.clockwork-window .clockwork-gear-anchor-large,.clockwork-window .clockwork-chain{opacity:1!important;filter:none!important}\n.clockwork-plane-2 .clockwork-connecting-rod{background:linear-gradient(180deg,#211d18,#51473c 17%,#3b3028 42%,#241e19 82%,#56483a);border-color:#493b2f}\n.clockwork-plane-2 .clockwork-connecting-rod .rod-pin{background:radial-gradient(circle at 34% 30%,#62564a,#41352b 32%,#241e19 57%,#514438 67%,#211a15 85%);border-color:#493b2f}\n.clockwork-window{background:#141210}.clockwork-daylight{background:#1a1714}\n";
   css.textContent+="/* The distant vault moves much more slowly than the foreground.\n   Darkness is baked into the metal itself; no see-through gears. */\n.clockwork-window .clockwork-plane-0{z-index:0}\n.clockwork-window .clockwork-plane-vault{z-index:1}\n.clockwork-window .clockwork-plane-1{z-index:2}\n.clockwork-window .clockwork-plane-2{z-index:3}\n.clockwork-window .clockwork-plane-3{z-index:4}\n.clockwork-window .clockwork-plane-vault .clockwork-gear-anchor-large{opacity:1!important}\n.mechanical-aperture::after{box-shadow:inset 0 0 5px 3px #080706,inset 0 0 18px 5px #070605c4,inset 0 0 42px 2px #0a080566,inset 0 0 86px #08060544}\n:root[data-theme=\"light\"] .mechanical-aperture::after{box-shadow:inset 0 0 5px 3px #211a13e6,inset 0 0 18px 6px #17110cc4,inset 0 0 42px 2px #1b130e66,inset 0 0 86px #120e0944}\n";
   css.textContent+="\n/* Shared document-space cutaway: one animated world behind all openings. */\n.clockwork-shared-world{position:absolute;inset:0 auto auto 0;z-index:88;overflow:hidden;isolation:isolate;pointer-events:none;contain:layout paint}\nbody:has(>.clockwork-shared-world) .mechanical-aperture{background:transparent!important}\n.clockwork-tile-idle :is(.clockwork-chain-motion,.clockwork-steam,.clockwork-lamp-halo){animation-play-state:paused!important}\n/* A machined aperture lip and asymmetric shadow suggest a deep recess,\n   without painting the expensive shadow every animation frame. */\n.mechanical-aperture::before{content:\"\";position:absolute;inset:0;z-index:8;pointer-events:none;border-radius:inherit;background:linear-gradient(180deg,#050403b0,transparent 19px),linear-gradient(90deg,#08060495,transparent 16px),linear-gradient(270deg,#1e160d45,transparent 12px),linear-gradient(0deg,#9c765421,transparent 4px)}\n.mechanical-aperture::after{box-shadow:inset 0 0 4px 2px #080705,inset 3px 7px 22px 4px #050403b0,inset 0 0 55px #08060548}\n:root[data-theme=\"light\"] .mechanical-aperture::after{box-shadow:inset 0 0 4px 2px #18110ce6,inset 3px 7px 22px 4px #0e0906aa,inset 0 0 55px #100b0748}\n";
+  css.textContent+=".mesh-screw-debris{width:36px;height:36px;margin:-18px 0 0 -18px;filter:none}";
   document.head.append(css);
   const reduced=()=>document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
   const top=document.createElement('button');top.type='button';top.className='portfolio-top';top.setAttribute('aria-label','Back to top');top.setAttribute('aria-hidden','true');top.tabIndex=-1;top.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V6m-6 6 6-6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';document.body.append(top);
@@ -197,16 +198,19 @@ body{font-size:15px;line-height:1.57}
   const dropped=new Set(),panels=new Map(),particles=new Set(),apertureCache=new Map();let restoreButton=null,chamber=null,chamberLoading=false,chamberFailed=false,debrisId=0;
   const screwIcon='<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8" fill="var(--screw-face)" stroke="var(--screw-rim)" stroke-width="1.15"/><path d="M8.6 5.1h2.8v3.5h3.5v2.8h-3.5v3.5H8.6v-3.5H5.1V8.6h3.5z" fill="var(--screw-slot)" stroke="var(--screw-slot)" stroke-width=".55" stroke-linejoin="round"/></svg>';
 
-  function requestScene(){if(chamber)chamber.sync([...apertureCache.values()]);}
+  function panelRect(el){const r=el.getBoundingClientRect();return {left:r.left+scrollX,top:r.top+scrollY,width:r.width,height:r.height};}
+  function requestScene(){if(!chamber)return;const warm=[];for(const [el,state] of panels){if(state.warming&&!dropped.has(el)&&!el.classList.contains('mechanical-fallen'))warm.push(state.warmRect||panelRect(el));}chamber.sync([...apertureCache.values()],warm);}
+  function warmPanel(el,state){if(!state.warming){state.warming=true;state.warmRect=panelRect(el);makeScene();requestScene();}}
+  function releaseWhenReady(el,state){const token=state.releaseToken=(state.releaseToken||0)+1,deadline=performance.now()+1400;const check=()=>{if(state.releaseToken!==token||state.removed!==4||!el.isConnected)return;if(chamber?.prepared(state.warmRect)||chamberFailed||performance.now()>=deadline){fall(el,state);return;}setTimeout(check,50);};check();}
   function makeScene(){
    if(!restoreButton){restoreButton=document.createElement('button');restoreButton.type='button';restoreButton.className='mechanical-restore';restoreButton.textContent='Reassemble panels ↻';restoreButton.hidden=true;document.body.append(restoreButton);restoreButton.addEventListener('click',restore);}
    if(!chamber&&!chamberLoading&&!chamberFailed){
-    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=8',script?script.src:location.href);
+    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=9',script?script.src:location.href);
     import(url.href).then(m=>{chamber=m.createClockworkCompositor();requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork compositor unavailable',e);}).finally(()=>{chamberLoading=false;});
    }
   }
   function restore(){
-   for(const [el,state] of panels){state.animation?.cancel();el.classList.remove('mechanical-fallen','mechanical-falling');if(state.inertBefore)el.inert=true;else el.inert=false;for(const s of state.screws){s.classList.remove('removed','unscrewing');s.tabIndex=0;s.style.removeProperty('--turn');s.setAttribute('aria-label','Fastener');}state.removed=0;}
+   for(const [el,state] of panels){state.releaseToken=(state.releaseToken||0)+1;state.warming=false;state.warmRect=null;state.animation?.cancel();el.classList.remove('mechanical-fallen','mechanical-falling');if(state.inertBefore)el.inert=true;else el.inert=false;for(const s of state.screws){s.classList.remove('removed','unscrewing');s.tabIndex=0;s.style.removeProperty('--turn');s.setAttribute('aria-label','Fastener');}state.removed=0;}
    dropped.clear();for(const item of apertureCache.values())item.shadow.remove();apertureCache.clear();requestScene();
    for(const e of particles){e.getAnimations().forEach(a=>a.cancel());e.remove();}particles.clear();restoreButton.hidden=true;
   }
@@ -237,11 +241,11 @@ body{font-size:15px;line-height:1.57}
   // Live, small software 3D renderer. A mesh is projected and shaded at
   // each frame, rather than rotating a flat image or CSS surface.
   const screwMesh=(()=>{
-   const faces=[],N=20,TAU=2*Math.PI,ring=(y,r,n=N)=>Array.from({length:n},(_,i)=>[r*Math.cos(i*TAU/n),y,r*Math.sin(i*TAU/n)]);
-   const face=(v,material=0)=>faces.push({v,material});
-   function join(a,b,mat=0){for(let i=0;i<a.length;i++){const j=(i+1)%a.length;face([a[i],a[j],b[j],b[i]],mat);}}
-   const rings=[ring(-9,4.4),ring(-8.1,5.1),ring(-6.6,5.1),ring(-4.6,2.35),ring(7,2.05),ring(9,.45),ring(10,.03)];
-   for(let i=0;i<rings.length-1;i++)join(rings[i],rings[i+1]);
+   const faces=[],N=36,TAU=2*Math.PI,ring=(y,r,n=N)=>Array.from({length:n},(_,i)=>[r*Math.cos(i*TAU/n),y,r*Math.sin(i*TAU/n)]);
+   const face=(v,material=0,smooth=false)=>faces.push({v,material,smooth});
+   function join(a,b,mat=0,smooth=false){for(let i=0;i<a.length;i++){const j=(i+1)%a.length;face([a[i],a[j],b[j],b[i]],mat,smooth);}}
+   const rings=[ring(-9,4.4),ring(-8.7,4.95),ring(-8.0,5.15),ring(-7.2,5.05),ring(-6.6,4.6),ring(-4.6,2.35),ring(7,2.05),ring(9,.45),ring(10,.03)];
+   for(let i=0;i<rings.length-1;i++)join(rings[i],rings[i+1],0,true);
    // Cross-shaped recessed drive, including bevel walls and recessed floor.
    const cross=[[-.95,-3.25],[.95,-3.25],[.95,-.95],[3.25,-.95],[3.25,.95],[.95,.95],[.95,3.25],[-.95,3.25],[-.95,.95],[-3.25,.95],[-3.25,-.95],[-.95,-.95]];
    const angles=[...Array.from({length:40},(_,i)=>i*TAU/40),...cross.map(p=>(Math.atan2(p[1],p[0])+TAU)%TAU)].sort((a,b)=>a-b);
@@ -250,21 +254,47 @@ body{font-size:15px;line-height:1.57}
    // Winding for the head is opposite to the shank's underside.
    join(inner,outer,0);join(floor,inner,1);for(let i=0;i<floor.length;i++)face([[0,-7.7,0],floor[(i+1)%floor.length],floor[i]],2);
    // Continuous triangular helical thread, not painted stripes.
-   const turns=6.4,steps=144;
+   const turns=6.4,steps=240;
    for(let i=0;i<steps;i++){
     const section=k=>{const t=k/steps,y=-4.1+t*12.3,a=t*turns*TAU,rr=2.05+.72*Math.min(1,(1-t)*7);return [[2.05*Math.cos(a),y-.53,2.05*Math.sin(a)],[rr*Math.cos(a),y,rr*Math.sin(a)],[2.05*Math.cos(a),y+.53,2.05*Math.sin(a)]];};
     const p=section(i),q=section(i+1);face([p[0],q[0],q[1],p[1]],0);face([p[1],q[1],q[2],p[2]],0);
    }
    return faces;
   })();
+  // Shared, tiny depth-buffered WebGL renderer for real metal surfaces.
+  // One context for every falling screw; no context or animation loop at rest.
+  let screwGPU=null,screwGPUTried=false;
+  function getScrewGPU(){
+   if(screwGPUTried)return screwGPU;screwGPUTried=true;
+   try{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+    const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true,powerPreference:'low-power'});
+    if(!gl)return null;
+    const vertex='attribute vec3 p;attribute vec3 n;attribute float m;uniform mat3 rot;varying vec3 N;varying vec3 P;varying float M;void main(){P=rot*p;N=rot*n;M=m;gl_Position=vec4(P.x*.077,-P.y*.077,-P.z/40.0,1.0-P.z/70.0);}';
+    const fragment='precision mediump float;varying vec3 N;varying vec3 P;varying float M;void main(){vec3 n=normalize(N),v=normalize(vec3(0.0,0.0,70.0)-P);if(dot(n,v)<0.0)n=-n;vec3 r=reflect(-v,n);float key=max(0.0,dot(n,normalize(vec3(-.55,-.65,.7))));float strip=exp(-pow((r.x+.48)*4.7,2.0))*smoothstep(-.35,.35,r.z);float rim=pow(max(0.0,dot(r,normalize(vec3(.85,.2,.5)))),12.0);float pin=pow(max(0.0,dot(r,normalize(vec3(-.6,-.55,.7)))),44.0);float base=M>1.5?.10:M>.5?.18:.24;float light=base+.18*key+.43*strip+.20*rim+.55*pin;gl_FragColor=vec4(vec3(light*.94,light*.99,light*1.03),1.0);}';
+    function shader(type,src){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
+    const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+    const data=[];
+    for(const f of screwMesh){const [a,b,c]=f.v,u=b.map((v,i)=>v-a[i]),v=c.map((q,i)=>q-a[i]);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n);if(l<1e-8)continue;n=n.map(q=>-q/l);
+     // Lathed surfaces have analytic smooth radial normals, threads retain sharp flanks.
+     const emit=p=>{let normal=n;if(f.smooth){const rad=Math.hypot(p[0],p[2]),r=Math.hypot(n[0],n[2]);if(rad>1e-7)normal=[r*p[0]/rad,n[1],r*p[2]/rad];}data.push(...p,...normal,f.material);};
+     for(let i=1;i<f.v.length-1;i++){emit(f.v[0]);emit(f.v[i]);emit(f.v[i+1]);}
+    }
+    const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+    for(const [name,size,offset] of [['p',3,0],['n',3,12],['m',1,24]]){const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,28,offset);}
+    const uniform=gl.getUniformLocation(program,'rot');gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);gl.viewport(0,0,128,128);
+    screwGPU={canvas,draw(rotate){const matrix=[...rotate([1,0,0]),...rotate([0,1,0]),...rotate([0,0,1])];gl.uniformMatrix3fv(uniform,false,new Float32Array(matrix));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,data.length/7);}};return screwGPU;
+   }catch(e){console.warn('Fastener mesh fallback',e);return null;}
+  }
   let screwFrame=0;const fallingScrews=new Map();
   function renderScrews(now){
    screwFrame=0;
    for(const [node,s] of fallingScrews){
     if(!node.isConnected){fallingScrews.delete(node);continue;}
     const t=Math.min(1,(now-s.start)/1100);if(t>=1){node.remove();particles.delete(node);fallingScrews.delete(node);continue;}
-    const ax=.72+t*6.1,ay=s.phase+t*8.1,az=-.5+s.spin*t,cx=Math.cos(ax),sx=Math.sin(ax),cy=Math.cos(ay),sy=Math.sin(ay),cz=Math.cos(az),sz=Math.sin(az);
+    const ax=-1.35+t*5.2,ay=s.phase+t*6.5,az=-.15+s.spin*t,cx=Math.cos(ax),sx=Math.sin(ax),cy=Math.cos(ay),sy=Math.sin(ay),cz=Math.cos(az),sz=Math.sin(az);
     const rotate=p=>{let [x,y,z]=p;[y,z]=[y*cx-z*sx,y*sx+z*cx];[x,z]=[x*cy+z*sy,-x*sy+z*cy];return [x*cz-y*sz,x*sz+y*cz,z];};
+    const gpu=getScrewGPU();if(gpu){gpu.draw(rotate);s.ctx.clearRect(0,0,128,128);s.ctx.drawImage(gpu.canvas,0,0);}else{
     const polys=[];
     for(const f of screwMesh){const v=f.v.map(rotate),a=v[0],b=v[1],c=v[2],u=b.map((q,i)=>q-a[i]),w=c.map((q,i)=>q-a[i]);let n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],l=Math.hypot(...n);if(l<1e-9)continue;n=n.map(q=>q/l);const z=v.reduce((sum,p)=>sum+p[2],0)/v.length;
      // Two-sided facets are depth sorted; directional and specular shading
@@ -274,27 +304,27 @@ body{font-size:15px;line-height:1.57}
      const k=f.material===2?35:f.material===1?65:88,shade=Math.min(245,k+105*diffuse+62*spec);
      polys.push({v,z,col:'rgb('+Math.round(shade*.91)+','+Math.round(shade*.98)+','+Math.round(shade)+')'});
     }
-    polys.sort((a,b)=>a.z-b.z);const g=s.ctx;g.clearRect(0,0,64,64);
-    for(const f of polys){g.beginPath();f.v.forEach(([x,y,z],i)=>{const p=2.15*55/(55-z),xx=32+x*p,yy=32+y*p;i?g.lineTo(xx,yy):g.moveTo(xx,yy);});g.closePath();g.fillStyle=f.col;g.fill();g.strokeStyle=f.col;g.lineWidth=.35;g.stroke();}
-    node.style.transform='translate3d('+px(s.vx*t)+','+px(-35*t+480*t*t)+',0)';node.style.opacity=String(t<.8?1:(1-t)*5);
+    polys.sort((a,b)=>a.z-b.z);const g=s.ctx;g.clearRect(0,0,128,128);
+    for(const f of polys){g.beginPath();f.v.forEach(([x,y,z],i)=>{const p=4.6*55/(55-z),xx=64+x*p,yy=64+y*p;i?g.lineTo(xx,yy):g.moveTo(xx,yy);});g.closePath();g.fillStyle=f.col;g.fill();g.strokeStyle=f.col;g.lineWidth=.5;g.stroke();}}
+    node.style.transform='translate3d('+px(s.vx*t)+','+px(-12*t+440*t*t)+',0)';node.style.opacity=String(t<.8?1:(1-t)*5);
    }
    if(fallingScrews.size)screwFrame=requestAnimationFrame(renderScrews);
   }
   function dropFastener(x,y,filings=true){
-   const node=document.createElement('canvas');node.width=node.height=64;node.className='mechanical-debris mesh-screw-debris';node.setAttribute('aria-hidden','true');node.style.left=x+'px';node.style.top=y+'px';document.body.append(node);particles.add(node);
-   const ctx=node.getContext('2d');if(ctx){fallingScrews.set(node,{ctx,start:performance.now(),phase:Math.random()*6.28,spin:4+Math.random()*3,vx:(Math.random()-.5)*58});if(!screwFrame)screwFrame=requestAnimationFrame(renderScrews);}else{node.remove();particles.delete(node);}
+   const node=document.createElement('canvas');node.width=node.height=128;node.className='mechanical-debris mesh-screw-debris';node.setAttribute('aria-hidden','true');node.style.left=x+'px';node.style.top=y+'px';document.body.append(node);particles.add(node);
+   const ctx=node.getContext('2d');if(ctx){fallingScrews.set(node,{ctx,start:performance.now(),phase:(Math.random()-.5)*.45,spin:(Math.random()<.5?-1:1)*(3.8+Math.random()*2),vx:(Math.random()-.5)*58});if(!screwFrame)screwFrame=requestAnimationFrame(renderScrews);}else{node.remove();particles.delete(node);}
    if(filings)for(let i=0;i<3;i++){const flake=document.createElement('span');flake.className='mechanical-debris metal-filing';flake.setAttribute('aria-hidden','true');flake.style.width=(2.5+Math.random()*2.3)+'px';flake.style.height=(.7+Math.random()*.55)+'px';animateDebris(flake,x+(Math.random()-.5)*7,y,(Math.random()-.5)*75,-18-Math.random()*36,360*(Math.random()-.5),720+Math.random()*140,.85);}
   }
   function removeScrew(el,state,s){
-   if(s.classList.contains('removed'))return;makeScene();const r=s.getBoundingClientRect();s.classList.add('removed');s.tabIndex=-1;s.setAttribute('aria-label','Removed fastener');state.removed++;restoreButton.hidden=false;
-   if(!reduced()&&s.animate)dropFastener(r.left+r.width/2,r.top+r.height/2);if(state.removed===4)fall(el,state);
+   if(s.classList.contains('removed'))return;warmPanel(el,state);makeScene();const r=s.getBoundingClientRect();s.classList.add('removed');s.tabIndex=-1;s.setAttribute('aria-label','Removed fastener');state.removed++;restoreButton.hidden=false;
+   if(!reduced()&&s.animate)dropFastener(r.left+r.width/2,r.top+r.height/2);if(state.removed===4)releaseWhenReady(el,state);
   }
-  document.querySelectorAll(screwTargets).forEach(el=>{if(el.closest('.secondary-work,.project-pagination,.resource-links')||el.querySelector(':scope > .phillips-corners'))return;el.classList.add('portfolio-fastener');const frame=document.createElement('span');frame.className='phillips-corners';const state={removed:0,screws:[]};panels.set(el,state);for(let i=0;i<4;i++){const s=document.createElement('span');s.className='phillips-screw';s.setAttribute('role','button');s.setAttribute('tabindex','0');s.setAttribute('aria-label','Fastener');s.innerHTML=screwIcon;state.screws.push(s);let spinning=false;const activate=()=>{if(spinning||s.classList.contains('removed'))return;spinning=true;if(reduced()||!s.animate){spinning=false;removeScrew(el,state,s);return;}s.classList.add('unscrewing');const face=s.querySelector('svg');const animation=face.animate([{transform:'rotate(0deg)'},{transform:'rotate(-720deg)'}],{duration:390,easing:'cubic-bezier(.2,.6,.4,1)',fill:'none'});animation.onfinish=()=>{spinning=false;if(!s.classList.contains('unscrewing'))return;s.classList.remove('unscrewing');removeScrew(el,state,s);};};s.addEventListener('pointerdown',e=>{e.stopPropagation();});s.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();activate();});s.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();e.stopPropagation();if(!e.repeat)activate();}});frame.append(s);}el.append(frame);});
+  document.querySelectorAll(screwTargets).forEach(el=>{if(el.closest('.secondary-work,.project-pagination,.resource-links')||el.querySelector(':scope > .phillips-corners'))return;el.classList.add('portfolio-fastener');const frame=document.createElement('span');frame.className='phillips-corners';const state={removed:0,screws:[]};panels.set(el,state);for(let i=0;i<4;i++){const s=document.createElement('span');s.className='phillips-screw';s.setAttribute('role','button');s.setAttribute('tabindex','0');s.setAttribute('aria-label','Fastener');s.innerHTML=screwIcon;state.screws.push(s);let spinning=false;const activate=()=>{if(spinning||s.classList.contains('removed'))return;warmPanel(el,state);spinning=true;if(reduced()||!s.animate){spinning=false;removeScrew(el,state,s);return;}s.classList.add('unscrewing');const face=s.querySelector('svg');const animation=face.animate([{transform:'rotate(0deg)'},{transform:'rotate(-720deg)'}],{duration:390,easing:'cubic-bezier(.2,.6,.4,1)',fill:'none'});animation.onfinish=()=>{spinning=false;if(!s.classList.contains('unscrewing'))return;s.classList.remove('unscrewing');removeScrew(el,state,s);};};s.addEventListener('pointerdown',e=>{e.stopPropagation();});s.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();activate();});s.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();e.stopPropagation();if(!e.repeat)activate();}});frame.append(s);}el.append(frame);});
   // Hidden shortcut: Ctrl+Alt+Shift+K. Release all panels on the current page.
   document.addEventListener('keydown',e=>{
    if(e.code!=='KeyK'||!e.ctrlKey||!e.altKey||!e.shiftKey||e.metaKey||e.repeat)return;
    if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
-   e.preventDefault();makeScene();restoreButton.hidden=false;bulkRelease=true;let debrisBudget=12;
+   e.preventDefault();makeScene();restoreButton.hidden=false;bulkRelease=true;let debrisBudget=5;
    try{const entries=[...panels.entries()].filter(([el,state])=>state.removed<4&&el.isConnected);
     const set=new Set(entries.map(([el])=>el));
     for(const [el,state] of entries){const rect=el.getBoundingClientRect(),visible=rect.bottom>0&&rect.top<innerHeight&&rect.right>0&&rect.left<innerWidth;
@@ -308,7 +338,7 @@ body{font-size:15px;line-height:1.57}
     }
    }finally{bulkRelease=false;measureApertures();}
   });
-  window.addEventListener('resize',()=>{if(dropped.size)measureApertures();},{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&restoreButton&&!restoreButton.hidden)restore();});
+  window.addEventListener('resize',()=>{for(const [el,state] of panels)if(state.warming&&!dropped.has(el))state.warmRect=panelRect(el);if(dropped.size)measureApertures();else requestScene();},{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&restoreButton&&!restoreButton.hidden)restore();});
   const skills=document.getElementById('skills');
   if(skills&&!skills.querySelector('.toolbox-tags')){const heading=skills.querySelector('h2');if(heading)heading.textContent='Engineering toolbox';skills.querySelectorAll('.skill-panel').forEach((panel,i)=>{if(i>2)return;const p=panel.querySelector('p');if(!p)return;const tags=document.createElement('div');tags.className='toolbox-tags';p.textContent.split(/,\s*(?![^()]*\))/).forEach(s=>{const tag=document.createElement('span');tag.textContent=s;tags.append(tag);});p.replaceWith(tags);});}
 })();

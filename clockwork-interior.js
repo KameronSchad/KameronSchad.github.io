@@ -220,13 +220,20 @@ export function createClockwork(options={}){
  // Apply atmospheric depth once at bake time, not with layer opacity or
  // expensive live CSS filters. Preserve alpha exactly: solid metal remains
  // solid; only holes and the anti-aliased silhouette are transparent.
- function gradeDepth(source,layer,giant=false){
+ function gradeDepth(source,layer,giant=false,isGear=false){
   const cv=makeCanvas();cv.width=source.width;cv.height=source.height;const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0);
   const im=ctx.getImageData(0,0,cv.width,cv.height),d=im.data;
   const [exposure,sat]=giant?[.40,.38]:layer===-1?[.15,.24]:layer===-2?[.23,.28]:layer===0?[.38,.44]:layer===1?[.61,.63]:[.87,.79];
   const e=exposure*(lightTheme?1.13:1);
   for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const y=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];for(let k=0;k<3;k++)d[i+k]=Math.min(255,e*(y+(d[i+k]-y)*sat));}
-  ctx.putImageData(im,0,0);return cv;
+  ctx.putImageData(im,0,0);
+  // Bake soft cast shadows and slight distance defocus into the cached asset.
+  // No runtime filters, and the metal's alpha is never reduced for distance.
+  const out=makeCanvas();out.width=cv.width;out.height=cv.height;const oc=out.getContext('2d');
+  const unit=isGear?cv.width/(giant?680:Math.max(100,cv.width/1.4)):Math.max(1,cv.height/900);
+  if(layer!==-1){oc.shadowColor='rgba(0,0,0,.80)';oc.shadowBlur=(layer===2?5:layer===1?7:9)*unit;oc.shadowOffsetX=(layer===2?2:3)*unit;oc.shadowOffsetY=(layer===2?4:5)*unit;}
+  if(!giant&&layer<=0&&'filter' in oc)oc.filter='blur('+(layer===-1?.8:layer===-2?1.15:.55)*unit+'px)';
+  oc.drawImage(cv,0,0);return out;
  }
  function artworkBlob(cv,quality){return typeof cv.convertToBlob==='function'?cv.convertToBlob({type:'image/webp',quality}):new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed')),'image/webp',quality));}
  async function bakeTile(w,index,layer,dpr){
@@ -253,6 +260,21 @@ export function createClockwork(options={}){
     }
    }
   }else{
+   // Occasional structural ribs and recessed bearing supports anchor the
+   // machinery in space. Repeating transverse members recede by scale and
+   // illumination, rather than placing every gear directly on the wall.
+   if(layer===-2||layer===0){
+    const beamY=-(layer===-2?100:680),beamZ=-24,beamH=layer===-2?13:19;
+    box(group,0,beamY,beamZ,w+80,beamH,17,iron);
+    box(group,0,beamY+beamH*.39,beamZ+9,w+80,3,3,steel);
+    const spacing=layer===-2?Math.max(180,w/5):Math.max(270,w/3);
+    for(let xx=-w/2+spacing*.5;xx<w/2;xx+=spacing){
+     const dir=xx<0?1:-1,reach=layer===-2?43:65;
+     const strut=new T.Mesh(new T.BoxGeometry(12,Math.hypot(reach,95),12),iron);
+     strut.position.set(xx+dir*reach*.5,beamY-47.5,beamZ-12);strut.rotation.z=dir*Math.atan2(reach,95);group.add(strut);
+     cylinder(group,xx,beamY,beamZ+11,4.5,5,bolt);
+    }
+   }
    // Each pipe enters and leaves its tile at the same lane and diameter.
    // Curved jogs, collars, connected gauges and real relief outlets.
    const laneR=random((worldSeed^Math.imul(layer+13,9137)^0x1fa571)|0),count=layer===-2?2:w<680?2+Math.floor(laneR()*2):2+Math.floor(laneR()*3);
@@ -272,7 +294,7 @@ export function createClockwork(options={}){
   const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer),.96);
   disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,linkages:layout.linkages};
  }
- async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2,spec.n===144),.99),side,pitch};}
+ async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2,spec.n===144,true),.99),side,pitch};}
 
  return {render,canvas:renderer.domElement,bakeTile,bakeSprite};
 }

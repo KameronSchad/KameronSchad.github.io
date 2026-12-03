@@ -274,12 +274,21 @@ export function createClockwork(options={}){
  // Apply atmospheric depth once at bake time, not with layer opacity or
  // expensive live CSS filters. Preserve alpha exactly: solid metal remains
  // solid; only holes and the anti-aliased silhouette are transparent.
- function gradeDepth(source,layer,giant=false,isGear=false){
+ function gradeDepth(source,layer,giant=false,isGear=false,fans=[]){
   const cv=makeCanvas();cv.width=source.width;cv.height=source.height;const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0);
   const im=ctx.getImageData(0,0,cv.width,cv.height),d=im.data;
   const [exposure,sat]=giant?[.43,.35]:layer===-1?[.13,.22]:layer===-2?[.22,.27]:layer===0?[.38,.43]:layer===1?[.62,.57]:[.90,.72];
   const e=exposure*(lightTheme?1.13:1);
   for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const y=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];for(let k=0;k<3;k++)d[i+k]=Math.min(255,e*(y+(d[i+k]-y)*sat));}
+  // A small pool of reflected amber light reveals the inside of each duct,
+  // not the entire rear wall. Impeller remains a dark, opaque silhouette.
+  for(const f of fans){const scale=cv.height/BAKE_SPAN,cx=f.x*scale,cy=f.y*scale,rr=f.radius*scale;
+   for(let y=Math.max(0,Math.floor(cy-rr));y<Math.min(cv.height,Math.ceil(cy+rr));y++)for(let x=Math.max(0,Math.floor(cx-rr));x<Math.min(cv.width,Math.ceil(cx+rr));x++){
+    const radial=Math.hypot(x-cx,y-cy)/rr;if(radial>=1)continue;
+    const boost=1+1.9*Math.max(0,1-radial*radial);const i=4*(y*cv.width+x);
+    for(let k=0;k<3;k++)d[i+k]=Math.min(255,d[i+k]*boost);
+   }
+  }
   ctx.putImageData(im,0,0);
   // Bake soft cast shadows and slight distance defocus into the cached asset.
   // No runtime filters, and the metal's alpha is never reduced for distance.
@@ -331,7 +340,7 @@ export function createClockwork(options={}){
    for(const item of moving){if(item.parent!==group)continue;if(item.vapor){item.group.visible=false;}else if(item.osc)item.group.rotation.z=item.phase*.25;}
   }
   // Leave all animated gear surfaces out of the tile. They are shared sprites.
-  const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer),.96);
+  const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer,false,false,layout.fans),.96);
   disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,sparks:layout.sparks,fans:layout.fans};
  }
  async function bakeSprite(spec,dpr){if(spec.kind==='fan'){const {canvas,side,pitch}=makeFanSprite(dpr);return {blob:await artworkBlob(gradeDepth(canvas,-2,false,true),.97),side,pitch};}const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2,spec.n===144,true),.99),side,pitch};}

@@ -3,7 +3,7 @@ import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.modul
 const PI=Math.PI,TAU=2*PI;
 function random(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 export function createClockwork(options={}){
- const {canvas=null,pixelRatio=1,worker=false,bake=false,lightTheme=false}=options,makeCanvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
+ const {canvas=null,pixelRatio=1,worker=false,bake=false,lightTheme=false,worldSeed=53801}=options,makeCanvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
  const renderer=new T.WebGLRenderer({...(canvas?{canvas}:{}),alpha:bake,antialias:bake||!worker,powerPreference:'high-performance',preserveDrawingBuffer:false});
  renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=lightTheme?1.42:1.28;renderer.setClearColor(0x080706,1);
  const scene=new T.Scene();scene.background=new T.Color(lightTheme?0x8a7e68:0x080706);scene.fog=new T.FogExp2(lightTheme?0x8e816a:0x100c08,.00029);
@@ -24,6 +24,30 @@ export function createClockwork(options={}){
  const pipeCopper=copper.clone(),pipeIron=iron.clone(),pipeSteel=steel.clone();
  for(const m of [pipeCopper,pipeIron,pipeSteel]){m.bumpMap=null;m.bumpScale=0;m.roughness=.42;m.envMapIntensity=.92;}
  pipeCopper.color.set(lightTheme?0x955b40:0x8c4e34);pipeIron.color.set(0x575954);pipeSteel.color.set(0x686c69);
+ // Oil, polished wear bands and machining marks belong to the gear faces,
+ // not a heavy uniform bump texture. Separate albedo and roughness maps.
+ const wearCanvas=makeCanvas(),roughCanvas=makeCanvas(),WPIX=512;
+ wearCanvas.width=wearCanvas.height=roughCanvas.width=roughCanvas.height=WPIX;
+ const wc=wearCanvas.getContext('2d'),rc=roughCanvas.getContext('2d'),wi=wc.createImageData(WPIX,WPIX),ri=rc.createImageData(WPIX,WPIX);
+ const clamp01=x=>Math.max(0,Math.min(1,x)),gauss=(x,w)=>Math.exp(-x*x/(w*w));
+ for(let y=0;y<WPIX;y++)for(let x=0;x<WPIX;x++){
+  const u=(x+.5)/WPIX-.5,v=(y+.5)/WPIX-.5,r=Math.hypot(u,v),a=Math.atan2(v,u);
+  const patch=noise(x*.39,y*.39),fine=noise(x*.91,y*.91),grain=rng()-.5;
+  const oil=clamp01((patch-.42)*1.35)*(.65+.35*gauss(r-.16,.17));
+  const hubGrime=.24*gauss(r-.13,.075),rootGrime=.19*gauss(r-.43,.037);
+  const wear=.20*gauss(r-.488,.028)+.10*gauss(r-.31,.014);
+  const scratches=(Math.pow(.5+.5*Math.sin(r*760+a*.3),15)-.12)*.035;
+  const p=clamp01(.83-.37*oil-hubGrime-rootGrime+wear+scratches+(fine-.5)*.08+grain*.045);
+  const rough=clamp01(.59+.28*oil+.12*hubGrime-.29*wear/.20);
+  const k=4*(y*WPIX+x),val=Math.round(p*255),rv=Math.round(rough*255);
+  wi.data[k]=wi.data[k+1]=wi.data[k+2]=val;wi.data[k+3]=255;
+  ri.data[k]=ri.data[k+1]=ri.data[k+2]=rv;ri.data[k+3]=255;
+ }
+ wc.putImageData(wi,0,0);rc.putImageData(ri,0,0);
+ const wearMap=new T.CanvasTexture(wearCanvas);wearMap.colorSpace=T.SRGBColorSpace;wearMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ const gearRoughMap=new T.CanvasTexture(roughCanvas);gearRoughMap.colorSpace=T.NoColorSpace;
+ const wornMaterials=new Map();
+ function wornMetal(base){if(!wornMaterials.has(base.uuid)){const m=base.clone();m.map=wearMap;m.roughnessMap=gearRoughMap;m.roughness=.95;m.bumpMap=null;m.bumpScale=0;m.metalness=.82;m.envMapIntensity=1.18;wornMaterials.set(base.uuid,m);}return wornMaterials.get(base.uuid);}
  const colors=[copper,bronze,iron,steel],gcache=new Map(),chunks=new Map(),moving=[],lights=[];const activeLights=Array.from({length:3},()=>{const light=new T.PointLight(0xffad5b,0,560,2);scene.add(light);return light;});
  const cylGeo=new T.CylinderGeometry(1,1,1,20),sphereGeo=new T.SphereGeometry(1,16,10);
  function cylinder(parent,x,y,z,r,depth,material){const m=new T.Mesh(cylGeo,material);m.rotation.x=PI/2;m.scale.set(r,depth,r);m.position.set(x,y,z);parent.add(m);return m;}
@@ -43,7 +67,7 @@ export function createClockwork(options={}){
  const gearTemplates=new Map(),sharedGearGeometry=new Set();
  function gear(parent,x,y,z,n,module,depth,material,style,phase,speed){
   const key=[n,module,depth,material.uuid,style].join(':');let template=gearTemplates.get(key);
-  if(!template){template=new T.Group();const g=new T.Mesh(gearGeo(n,module,depth,style),material);template.add(g);const r=n*module/2;
+  if(!template){template=new T.Group();const g=new T.Mesh(gearGeo(n,module,depth,style),wornMetal(material));template.add(g);const r=n*module/2;
    for(const [radius,tube,zz] of [[r*.83,Math.max(.7,module*.13),depth/2+1],[r*.19,module*.25,depth/2+3]]){const ring=new T.Mesh(new T.TorusGeometry(radius,tube,6,48),material);ring.position.z=zz;template.add(ring);}
    cylinder(template,0,0,depth/2+5,r*.135,10,bolt);cylinder(template,0,0,depth/2+12,r*.07,8,iron);batch(template);template.traverse(o=>{if(o.isMesh)sharedGearGeometry.add(o.geometry);});gearTemplates.set(key,template);
   }
@@ -145,8 +169,8 @@ export function createClockwork(options={}){
   const cv=bakeView(group,side,side,0,false,Math.max(1.4,dpr));disposeBaked(group);return {canvas:cv,side,pitch:r};
  }
  function tileLayout(w,index,layer){
-  const R=random(53801+index*971+layer*13131),G=[],steam=[],lamps=[],chains=[],linkages=[],W=w/2;if(layer<0)return {gears:G,steam,lamps,chains,linkages,random:R};
-  const module=BAKE_MODULE,scale=[.68,.86,1.03][layer];
+  const R=random((worldSeed^Math.imul(index+12345,971)^Math.imul(layer+7,13131))|0),G=[],steam=[],lamps=[],chains=[],linkages=[],W=w/2;if(layer===-1)return {gears:G,steam,lamps,chains,linkages,random:R};
+  const module=BAKE_MODULE,scale=layer===-2?.49:[.68,.86,1.03][layer];
   const nOptions=[18,24,32,42,56];
   function addTrain(x,y,ns,ang,phase,speed,style=0,sc=scale){
    let oldN=ns[0],px=x,py=y,ph=phase,sp=speed;
@@ -154,8 +178,24 @@ export function createClockwork(options={}){
     const material=[0,0,1,0,2,0,1,3][(style+k*3)%8],form=k%3===2?2:k%2;G.push({x:px,y:py,n,material,style:form,scale:sc,phase:ph,speed:sp,large:false});oldN=n;
    }
   }
-  // A rare deep, enormous reduction wheel and its faster driving pinion.
-  if(layer===0&&R()<.13){const x=w*(.30+R()*.40),y=BAKE_SPAN*(.35+R()*.30),sc=1.62;const start=G.length;addTrain(x,y,[96,24],R()*TAU,R()*TAU,.000013,1,sc);G[start].large=true;G[start+1].large=true;}
+  // Deep machinery has its own slow perspective plane. At most one giant
+  // reduction wheel per five-tile block; its center is often off-screen.
+  if(layer===-2){
+   const block=Math.floor(index/5),B=random((worldSeed^Math.imul(block+719,19469)^0x4a19c3)|0);
+   const slot=Math.floor(B()*5),chance=B();
+   if(index===block*5+slot&&chance<.48){
+    const diameter=Math.max(1900,Math.min(2800,w*1.60)),n=144,sc=diameter/(n*module);
+    const side=B()<.5?-1:1,x=side<0?w*.09:w*.91,y=BAKE_SPAN*(.35+B()*.3),angle=side<0?.15:-PI+.15;
+    const start=G.length;addTrain(x,y,[n,24],angle,R()*TAU,.0000045,2,sc);
+    G[start].large=true;G[start+1].large=true;
+   }
+   // Sparse, small distant mechanisms leave negative space around the giant.
+   for(let i=0;i<Math.max(2,Math.min(4,Math.floor(w/380)));i++){
+    const x=(i+.3+R()*.4)*w/Math.max(2,Math.min(4,Math.floor(w/380))),y=160+R()*580;
+    addTrain(x,y,[42,18],R()*TAU,R()*TAU,.000037+R()*.00003,i,scale);
+   }
+   return {gears:G,steam,lamps,chains,linkages,random:R};
+  }
   const cols=w<700?2:Math.min(5,Math.max(2,Math.floor(w/300)));
   for(let row=0;row<2;row++)for(let i=0;i<cols;i++){
    const x=(i+.40+R()*.20)*w/cols,y=170+row*410+(R()-.5)*120,ns=[nOptions[2+Math.floor(R()*3)],nOptions[Math.floor(R()*2)]];
@@ -179,7 +219,7 @@ export function createClockwork(options={}){
  function gradeDepth(source,layer){
   const cv=makeCanvas();cv.width=source.width;cv.height=source.height;const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0);
   const im=ctx.getImageData(0,0,cv.width,cv.height),d=im.data;
-  const [exposure,sat]=layer<0?[.31,.43]:layer===0?[.32,.40]:layer===1?[.57,.65]:[.86,.83];
+  const [exposure,sat]=layer===-1?[.15,.24]:layer===-2?[.23,.28]:layer===0?[.38,.44]:layer===1?[.61,.63]:[.87,.79];
   const e=exposure*(lightTheme?1.13:1);
   for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const y=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];for(let k=0;k<3;k++)d[i+k]=Math.min(255,e*(y+(d[i+k]-y)*sat));}
   ctx.putImageData(im,0,0);return cv;
@@ -211,11 +251,11 @@ export function createClockwork(options={}){
   }else{
    // Each pipe enters and leaves its tile at the same lane and diameter.
    // Curved jogs, collars, connected gauges and real relief outlets.
-   const count=w<680?(layer===2?2:3):(layer===2?3:4);
+   const count=layer===-2?2:w<680?(layer===2?2:3):(layer===2?3:4);
    for(let i=0;i<count;i++){
-    const x=(-.86+i*1.72/(count-1))*W+(layer-1)*27,r=[7,11,15][layer]+(i%2)*2,z=0;
+    const x=(-.86+i*1.72/(count-1))*W+(layer-1)*27,r=(layer===-2?5:[7,11,15][layer])+(i%2)*2,z=0;
     const dy=110+R()*180,y1=-dy,y2=y1-225-R()*85,dx=(i%2?-1:1)*(65+R()*90),p={x,z,r,branchX:x+dx,branchY:y1,points:[[x,0,z],[x,y1,z],[x+dx,y1,z],[x+dx,y2,z],[x,y2,z],[x,-S,z]]};
-    tube(group,p.points,r,layer===0?(i%2?iron:copper):i%4===3?steel:copper);seam(group,x,0,z,r);
+    tube(group,p.points,r,layer===-2?iron:layer===0?(i%2?iron:copper):i%4===3?steel:copper);seam(group,x,0,z,r);
     if(layer>0&&i%2===0){pressureTap(group,p,layer===2?24:19,R()*TAU);}
     if(layer===2&&i%2===0){
      const py=y1-125,xx=p.branchX+(p.branchX>0?-1:1)*46;relief(group,p,R());layout.steam.push({x:xx+w/2,y:-py-68,phase:R()*8});
@@ -226,7 +266,7 @@ export function createClockwork(options={}){
   }
   // Leave all animated gear surfaces out of the tile. They are shared sprites.
   const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer),.96);
-  disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer<0?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,linkages:layout.linkages};
+  disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,linkages:layout.linkages};
  }
  async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2),.97),side,pitch};}
 
@@ -241,7 +281,7 @@ if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
  self.onmessage=e=>{
   const m=e.data;
   if(m.type==='bakeInit'){
-   try{dpr=m.dpr||1;world=createClockwork({canvas:new OffscreenCanvas(1,1),pixelRatio:dpr,worker:true,bake:true,lightTheme:!!m.light});self.postMessage({type:'bakeReady'});}
+   try{dpr=m.dpr||1;world=createClockwork({canvas:new OffscreenCanvas(1,1),pixelRatio:dpr,worker:true,bake:true,lightTheme:!!m.light,worldSeed:m.seed});self.postMessage({type:'bakeReady'});}
    catch(error){failed=true;self.postMessage({type:'error',message:String(error)});}
    return;
   }

@@ -73,7 +73,8 @@ export function createClockwork(options={}){
  const cylGeo=new T.CylinderGeometry(1,1,1,20),sphereGeo=new T.SphereGeometry(1,16,10);
  function cylinder(parent,x,y,z,r,depth,material){const m=new T.Mesh(cylGeo,material);m.rotation.x=PI/2;m.scale.set(r,depth,r);m.position.set(x,y,z);parent.add(m);return m;}
  function box(parent,x,y,z,w,h,d,material){const m=new T.Mesh(new T.BoxGeometry(w,h,d),material);m.position.set(x,y,z);parent.add(m);return m;}
- function gearGeo(n,module,depth,style){const key=[n,module,depth,style].join(':');if(gcache.has(key))return gcache.get(key);const pitch=n*module/2,s=new T.Shape();
+ function gearShape(n,module,style){
+  const pitch=n*module/2,s=new T.Shape();
   const [[x,y],...outline]=spurOutline(n,module);
   s.moveTo(x,y);for(const [px,py] of outline)s.lineTo(px,py);s.closePath();
   const hole=(x,y,r)=>{const p=new T.Path();p.absarc(x,y,r,0,TAU,true);s.holes.push(p);};
@@ -92,6 +93,11 @@ export function createClockwork(options={}){
     s.holes.push(opening);
    }
   }else if(n>=24&&style!==2){const count=style===0?5:7,rr=pitch*.53,hr=pitch*(style===0?.235:.175);for(let i=0;i<count;i++)hole(rr*Math.cos(i*TAU/count),rr*Math.sin(i*TAU/count),hr);}
+  return s;
+ }
+ function gearGeo(n,module,depth,style){
+  const key=[n,module,depth,style].join(':');if(gcache.has(key))return gcache.get(key);
+  const pitch=n*module/2,s=gearShape(n,module,style);
   const geo=new T.ExtrudeGeometry(s,{depth,steps:1,bevelEnabled:true,bevelThickness:Math.min(2.0,module*.43),bevelSize:module*.16,bevelOffset:-module*.16,bevelSegments:2,curveSegments:16});geo.translate(0,0,-depth/2);
   const uv=geo.attributes.uv,pos=geo.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/(pitch*2)+.5,pos.getY(i)/(pitch*2)+.5);uv.needsUpdate=true;geo.computeVertexNormals();gcache.set(key,geo);return geo;}
  // Batch static geometry by material, preserving the individual moving assemblies.
@@ -208,6 +214,30 @@ export function createClockwork(options={}){
   gear(group,0,0,0,n,BAKE_MODULE,Math.max(10,BAKE_MODULE*2.7),colors[spec.material],spec.style,0,0);
   // Render large wheels at their actual display scale, not a magnified 950px sprite.
   const giant=n===144||spec.large;const cv=bakeView(group,side,side,0,false,giant?Math.max(4.8,dpr):Math.max(1.4,dpr),giant?4096:2048);disposeBaked(group);return {canvas:cv,side,pitch:r};
+ }
+ // If the WebGL readback loses the wheel, use the same involute profile and
+ // cutouts on a small 2D canvas. It still meshes and spins at the original size.
+ function drawBackupGear(spec,side,pitch){
+  const canvas=makeCanvas(),size=Math.min(512,Math.ceil(side*1.4));
+  canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d');
+  ctx.translate(size/2,size/2);ctx.scale(size/side,-size/side);
+  const shape=gearShape(spec.n,BAKE_MODULE,spec.style),segments=shape.extractPoints(16);
+  ctx.beginPath();
+  for(const outline of [segments.shape,...segments.holes]){
+   ctx.moveTo(outline[0].x,outline[0].y);
+   for(const point of outline.slice(1))ctx.lineTo(point.x,point.y);
+   ctx.closePath();
+  }
+  const color=[['#c37655','#6e4233'],['#b19670','#654a38'],['#8c8c78','#45463e'],['#959c98','#505751']][spec.material];
+  const metal=ctx.createLinearGradient(-pitch,pitch,pitch,-pitch);
+  metal.addColorStop(0,color[0]);metal.addColorStop(.48,color[1]);metal.addColorStop(.65,color[0]);metal.addColorStop(1,color[1]);
+  ctx.fillStyle=metal;ctx.fill('evenodd');
+  ctx.strokeStyle=color[1];ctx.lineWidth=1.2;ctx.stroke();
+  for(const [radius,fill] of [[pitch*.24,color[1]],[pitch*.20,metal],[pitch*.11,'#857863']]){
+   ctx.beginPath();ctx.arc(0,0,radius,0,TAU);ctx.fillStyle=fill;ctx.fill();
+  }
+  return canvas;
  }
  // Recessed axial exhaust fan. The fixed bellmouth and illuminated duct
  // are baked into the rear plate; only the impeller rotates at runtime.
@@ -491,7 +521,15 @@ export function createClockwork(options={}){
   const im=ctx.getImageData(0,0,cv.width,cv.height),d=im.data;
   const [exposure,sat]=giant?[.43,.35]:layer===-1?[.13,.22]:layer===-2?[.22,.27]:layer===0?[.38,.43]:layer===1?[.62,.57]:[.90,.72];
   const e=exposure*(lightTheme?1.13:1);
-  for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const y=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];for(let k=0;k<3;k++)d[i+k]=Math.min(255,e*(y+(d[i+k]-y)*sat));}
+  let solidPixels=0;
+  for(let i=0;i<d.length;i+=4){
+   if(!d[i+3])continue;
+   const y=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];
+   if(isGear&&d[i+3]>127&&e*y>6)solidPixels++;
+   for(let k=0;k<3;k++)d[i+k]=Math.min(255,e*(y+(d[i+k]-y)*sat));
+  }
+  // Browsers can successfully encode a blank or near-black WebGL readback.
+  if(isGear&&solidPixels<cv.width*cv.height*.04)return null;
   // A small pool of reflected amber light reveals the inside of each duct,
   // not the entire rear wall. Impeller remains a dark, opaque silhouette.
   for(const f of fans){const scale=cv.height/BAKE_SPAN,cx=f.x*scale,cy=f.y*scale,rr=f.radius*scale;
@@ -565,7 +603,19 @@ export function createClockwork(options={}){
   const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer,false,false,layout.fans),.96);
   disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,sparks:layout.sparks,fans:layout.fans,mechanism:layout.mechanism};
  }
- async function bakeSprite(spec,dpr){if(spec.kind==='fan'){const {canvas,side,pitch}=makeFanSprite(dpr);return {blob:await artworkBlob(gradeDepth(canvas,-2,false,true),.97),side,pitch};}const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2,spec.n===144,true),.99),side,pitch};}
+ async function bakeSprite(spec,dpr){
+  if(spec.kind==='fan'){
+   const {canvas,side,pitch}=makeFanSprite(dpr);
+   const finished=gradeDepth(canvas,-2,false,true);
+   if(!finished)throw Error('Clockwork fan rendered empty');
+   return {blob:await artworkBlob(finished,.97),side,pitch};
+  }
+  const {canvas,side,pitch}=makeGearSprite(spec,dpr),layer=spec.layer??2,giant=spec.n===144;
+  const finished=gradeDepth(canvas,layer,giant,true)
+   ??gradeDepth(drawBackupGear(spec,side,pitch),layer,giant,true);
+  if(!finished)throw Error('Clockwork gear rendered empty');
+  return {blob:await artworkBlob(finished,.99),side,pitch};
+ }
 
  return {render,canvas:renderer.domElement,bakeTile,bakeSprite};
 }

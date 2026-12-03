@@ -1,8 +1,8 @@
 /* Continuous virtual clockwork world. Baked 3D assets, CSS compositing only
    during scrolling. All apertures use the same document-space tile registry. */
 const SPAN=900,TAU=Math.PI*2;
-const PLANES=[{layer:-1,speed:.42},{layer:0,speed:.49},{layer:1,speed:.69},{layer:2,speed:.89}];
-const WORLD_URL=new URL('./clockwork-interior.js?v=10',import.meta.url).href;
+const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.20},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
+const WORLD_URL=new URL('./clockwork-interior.js?v=11',import.meta.url).href;
 const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style;
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
@@ -10,13 +10,15 @@ const px=v=>Math.round(v*100)/100+'px';
 function theme(){return document.documentElement.dataset.theme==='light';}
 export function createClockworkCompositor(){
  const views=new Map(),assets=new Map(),pending=new Map();
+ // Fresh layout on each page load, stable across every aperture and theme change.
+ const worldSeed=typeof crypto!=='undefined'&&crypto.getRandomValues?crypto.getRandomValues(new Uint32Array(1))[0]:Math.floor(Math.random()*4294967296);
  const nativeScroll=typeof CSS!=='undefined'&&CSS.supports('animation-timeline: scroll(root block)');
  let worker=null,local=null,ready=false,failed=false,loading=false,inFlight=null,generation=0,light=theme(),width=0,lastScroll=0,maxScroll=0,workTimer=0,pumpTimer=0,epoch=document.timeline.currentTime||performance.now(),motion=false,disposed=false;
  const activeMotion=()=>document.documentElement.dataset.motion!=='reduce'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  function release(key){const e=assets.get(key);if(!e)return;e.refs=Math.max(0,e.refs-1);if(!e.refs&&!e.data&&pending.has(key)){pending.delete(key);assets.delete(key);}}
  function trim(){
   const unused=[...assets.entries()].filter(([k,e])=>!e.refs&&e.data&&k.startsWith('t:')).sort((a,b)=>a[1].used-b[1].used);
-  while(unused.length>36){const [k,e]=unused.shift();URL.revokeObjectURL(e.data.url);assets.delete(k);}
+  while(unused.length>42){const [k,e]=unused.shift();URL.revokeObjectURL(e.data.url);assets.delete(k);}
  }
  function resetAssets(){
   generation++;clearTimeout(pumpTimer);pumpTimer=0;worker?.terminate();worker=null;local=null;ready=false;failed=false;loading=false;inFlight=null;pending.clear();
@@ -34,14 +36,14 @@ export function createClockworkCompositor(){
  function fallback(g){
   if(g!==generation||disposed||loading)return;worker?.terminate();worker=null;ready=false;loading=true;
   if(inFlight){pending.set(inFlight.key,inFlight);inFlight=null;}
-  import(WORLD_URL).then(m=>{if(g!==generation||disposed)return;local=m.createClockwork({bake:true,lightTheme:light,pixelRatio:Math.min(1.25,devicePixelRatio||1)});loading=false;ready=true;pump();}).catch(e=>{if(g!==generation)return;loading=false;failed=true;console.warn('Clockwork asset renderer unavailable',e);});
+  import(WORLD_URL).then(m=>{if(g!==generation||disposed)return;local=m.createClockwork({bake:true,lightTheme:light,worldSeed,pixelRatio:Math.min(1.25,devicePixelRatio||1)});loading=false;ready=true;pump();}).catch(e=>{if(g!==generation)return;loading=false;failed=true;console.warn('Clockwork asset renderer unavailable',e);});
  }
  function start(){
   if(worker||local||loading||failed||disposed)return;const g=generation;
   if(typeof Worker!=='function'||typeof OffscreenCanvas!=='function'){fallback(g);return;}
   try{worker=new Worker(WORLD_URL,{type:'module',name:'clockwork-asset-baker'});
    worker.onmessage=e=>{if(g!==generation||disposed)return;const m=e.data;if(m.type==='bakeReady'){ready=true;pump();}else if(m.type==='error')fallback(g);else if(m.type==='asset'||m.type==='assetError')finishAsset(m);};
-   worker.onerror=()=>fallback(g);worker.postMessage({type:'bakeInit',light,dpr:Math.min(1.25,devicePixelRatio||1)});
+   worker.onerror=()=>fallback(g);worker.postMessage({type:'bakeInit',light,seed:worldSeed,dpr:Math.min(1.25,devicePixelRatio||1)});
   }catch(e){fallback(g);}
  }
  function pump(){
@@ -126,7 +128,7 @@ export function createClockworkCompositor(){
  function clearView(v){for(const p of v.planes)for(const i of [...p.tiles.keys()])unmount(p,i);v.root.remove();}
  function newView(item){
   const root=make('div','clockwork-window');root.setAttribute('aria-hidden','true');item.shadow.prepend(root);
-  const planes=PLANES.map(p=>{const el=make('div','clockwork-plane clockwork-plane-'+(p.layer+1));root.append(el);return {...p,el,tiles:new Map()};});
+  const planes=PLANES.map(p=>{const el=make('div','clockwork-plane '+(p.layer===-2?'clockwork-plane-vault':'clockwork-plane-'+(p.layer+1)));root.append(el);return {...p,el,tiles:new Map()};});
   const v={root,planes,item};for(const p of planes)p.view=v;views.set(item.shadow,v);return v;
  }
  function updateTransforms(){
@@ -152,10 +154,12 @@ export function createClockworkCompositor(){
     p.el.classList.toggle('clockwork-native-scroll',nativeScroll);
     if(!near){for(const i of [...p.tiles.keys()])unmount(p,i);continue;}
     const top=Math.max(item.top,sy-h*.75),bottom=Math.min(item.top+item.height,sy+h*1.75);
-    const offset=(1-p.speed)*sy,lo=Math.floor((top-offset)/SPAN)-1,hi=Math.floor((bottom-offset)/SPAN)+1;
+    // Giant wheels extend well past their owning tile. Retain neighboring
+    // deep tiles until the entire wheel has passed outside an opening.
+    const reach=p.layer===-2?2:1,offset=(1-p.speed)*sy,lo=Math.floor((top-offset)/SPAN)-reach,hi=Math.floor((bottom-offset)/SPAN)+reach;
     const visibleMid=(Math.max(item.top,sy)+Math.min(item.top+item.height,sy+h))/2-offset;
     const order=Array.from({length:Math.max(0,hi-lo+1)},(_,k)=>lo+k).sort((a,b)=>Math.abs((a+.5)*SPAN-visibleMid)-Math.abs((b+.5)*SPAN-visibleMid));
-    for(const index of order)mountTile(p,index,Math.abs((index+.5)*SPAN-visibleMid)/SPAN+(p.layer===-1?0:p.layer===2?.25:p.layer===1?.5:.75));
+    for(const index of order)mountTile(p,index,Math.abs((index+.5)*SPAN-visibleMid)/SPAN+(p.layer===-1?0:p.layer===2?.25:p.layer===1?.5:p.layer===0?.75:1));
     for(const index of [...p.tiles.keys()])if(index<lo-1||index>hi+1)unmount(p,index);
    }
   }

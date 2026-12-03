@@ -201,7 +201,7 @@ body{font-size:15px;line-height:1.57}
     if(chamberLoading||chamber||chamberFailed)return;
     if(typeof Worker!=='function'||typeof OffscreenCanvas!=='function'){loadFallback();return;}
     let cv,worker,bitmapContext,timeout;
-    const failure=error=>{clearTimeout(timeout);worker?.terminate();cv?.remove();chamber=null;chamberLoading=false;lastClip='';console.warn('Offscreen clockwork unavailable; using direct rendering',error);loadFallback();};
+    let abandoned=false;const failure=error=>{if(abandoned)return;abandoned=true;clearTimeout(timeout);if(worker){worker.onerror=null;worker.onmessage=null;worker.terminate();}cv?.remove();chamber=null;chamberLoading=false;lastClip='';console.warn('Offscreen clockwork unavailable; using direct rendering',error);loadFallback();};
     try{
       cv=document.createElement('canvas');bitmapContext=cv.getContext('bitmaprenderer');if(!bitmapContext){loadFallback();return;}
       worker=new Worker(clockworkURL(),{type:'module',name:'clockwork-interior'});
@@ -251,6 +251,7 @@ body{font-size:15px;line-height:1.57}
       if(cv.style.visibility!=='visible'||clock-lastWorld>=(fast?32:45)){chamber.render(w,h,y,now,bounds,fast);lastWorld=clock;chamber.hasFrame=true;cv.style.visibility='visible';}return;
     }catch(e){chamber.canvas.remove();chamber=null;chamberFailed=true;console.warn('Clockwork frame unavailable',e);}}
     // Dark recessed backing while the first frame arrives, or if WebGL is unavailable.
+    if(scene.style.visibility==='hidden'){const dpr=Math.min(1.25,devicePixelRatio||1);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);scene.style.visibility='visible';}
     ctx.save();ctx.beginPath();for(const r of rects){if(ctx.roundRect)ctx.roundRect(r.left,r.top,r.width,r.height,10);else ctx.rect(r.left,r.top,r.width,r.height);}ctx.clip();const g=ctx.createRadialGradient(w*.4,h*.35,2,w*.4,h*.35,w*.6);g.addColorStop(0,'#322214');g.addColorStop(1,'#080706');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.restore();
   }
   // Cache each aperture in document coordinates; its shadow scrolls natively.

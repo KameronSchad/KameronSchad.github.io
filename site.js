@@ -208,7 +208,7 @@ body{font-size:15px;line-height:1.57}
   function releaseWhenReady(el,state,instant=false,bulk=false){
    const token=state.releaseToken=(state.releaseToken||0)+1;
    state.warmRect=panelRect(el);
-   const deadline=performance.now()+20000;
+   const deadline=performance.now()+(bulk?40000:20000);
    const check=()=>{
     if(state.releaseToken!==token||state.removed!==4||!el.isConnected)return;
     const rect=state.warmRect,offscreen=rect.top+rect.height<=scrollY||rect.top>=scrollY+innerHeight;
@@ -230,7 +230,7 @@ body{font-size:15px;line-height:1.57}
     revealStatus=document.createElement('p');revealStatus.className='mechanical-restore mechanical-reveal-status';revealStatus.setAttribute('role','status');revealStatus.hidden=true;document.body.append(revealStatus);
    }
    if(!chamber&&!chamberLoading&&!chamberFailed){
-    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=19',script?script.src:location.href);
+    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=20',script?script.src:location.href);
     import(url.href).then(m=>{chamber=m.createClockworkCompositor();requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork compositor unavailable',e);}).finally(()=>{chamberLoading=false;});
    }
   }

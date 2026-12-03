@@ -1,10 +1,10 @@
-import {mountMechanism} from './clockwork-mechanisms.js?v=2';
+import {beltRoute,mountMechanism} from './clockwork-mechanisms.js?v=3';
 
 /* Continuous virtual clockwork world. Baked 3D assets, CSS compositing only
    during scrolling. All apertures use the same document-space tile registry. */
 const SPAN=900,TAU=Math.PI*2;
 const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.075},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
-const WORLD_URL=new URL('./clockwork-interior.js?v=21',import.meta.url).href;
+const WORLD_URL=new URL('./clockwork-interior.js?v=22',import.meta.url).href;
 const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style+':'+(g.large?'large':'normal');
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
@@ -126,18 +126,22 @@ export function createClockworkCompositor(){
    el.src=data.url;decodeAsset(el,rotor);const animation=rotateGear(el,f);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:f,animation});schedule();
   });tile.releases.push(free);
  }
- // The chain follows the external tangents and wraps the pitch circles.
- function chainPath(g){
-  const dx=g.x2-g.x,dy=g.y2-g.y,d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d,cos=(g.r1-g.r2)/d,sin=Math.sqrt(1-cos*cos);
-  const a=[ux*cos+uy*sin,uy*cos-ux*sin],b=[ux*cos-uy*sin,uy*cos+ux*sin];
-  const pt=(x,y,r,n)=>[x+r*n[0],y+r*n[1]];
-  const A=pt(g.x,g.y,g.r1,a),B=pt(g.x2,g.y2,g.r2,a),C=pt(g.x2,g.y2,g.r2,b),D=pt(g.x,g.y,g.r1,b);
-  return 'M'+A.join(' ')+' L'+B.join(' ')+' A'+g.r2+' '+g.r2+' 0 '+(g.r2>=g.r1?1:0)+' 1 '+C.join(' ')+' L'+D.join(' ')+' A'+g.r1+' '+g.r1+' 0 '+(g.r1>g.r2?1:0)+' 1 '+A.join(' ')+' Z';
- }
+ // Use the same tangent solver as the belts, with a roller chain's
+ // thinner links and the occasional stationary guide bracket.
  function addChain(tile,g){
-  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),pad=12,left=Math.min(g.x-g.r1,g.x2-g.r2)-pad,top=Math.min(g.y-g.r1,g.y2-g.r2)-pad,right=Math.max(g.x+g.r1,g.x2+g.r2)+pad,bottom=Math.max(g.y+g.r1,g.y2+g.r2)+pad;
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),pad=12;
+  const left=Math.min(...g.rollers.map(p=>p.x-p.r))-pad,top=Math.min(...g.rollers.map(p=>p.y-p.r))-pad;
+  const right=Math.max(...g.rollers.map(p=>p.x+p.r))+pad,bottom=Math.max(...g.rollers.map(p=>p.y+p.r))+pad;
   svg.setAttribute('class','clockwork-chain');svg.setAttribute('viewBox',[left,top,right-left,bottom-top].join(' '));Object.assign(svg.style,{left:px(left),top:px(top),width:px(right-left),height:px(bottom-top)});
-  const d=chainPath(g),path=(color,width)=>{const p=document.createElementNS(ns,'path');p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke',color);p.setAttribute('stroke-width',width);svg.append(p);return p;};
+  function draw(tag,attrs){const node=document.createElementNS(ns,tag);for(const [name,value] of Object.entries(attrs))node.setAttribute(name,value);svg.append(node);return node;}
+  for(const p of g.rollers){
+   if(p.side===1)continue;
+   draw('rect',{x:p.x-p.r*.5,y:p.y-p.r*.5,width:p.r*1.6,height:p.r*1.3,rx:3,fill:'#201a16',stroke:'#574639'});
+   draw('circle',{cx:p.x,cy:p.y,r:p.r-1,fill:'#312a23',stroke:'#110e0c','stroke-width':2});
+   draw('circle',{cx:p.x,cy:p.y,r:p.r*.32,fill:'#594b3e',stroke:'#201a16'});
+  }
+  const d=beltRoute(g.rollers).d;
+  const path=(color,width)=>draw('path',{d,fill:'none',stroke:color,'stroke-width':width});
   path('#0c0b0a','7');path('#25221f','5');const links=path(tile.layer===1?'#302b25':'#473b30','4'),pins=path(tile.layer===1?'#40392f':'#60503f','1.4');
   tile.node.append(svg);
   const total=links.getTotalLength(),pitch=total/Math.max(12,Math.round(total/8)),dur=pitch/Math.abs(g.velocity);
@@ -178,11 +182,9 @@ export function createClockworkCompositor(){
    const pipes=make('img','clockwork-pipe-tile');pipes.alt='';pipes.draggable=false;pipes.decoding='async';pipes.src=data.url;
    node.append(pipes);decodeAsset(pipes,tile.picture);
    for(const f of data.fans||[])addFan(tile,f);
-   // Give one foreground drive a fixed bearing. The existing pipe tile
-   // still passes in front of the rotor and its support.
+   // Fixed bearing blocks show where the input shafts are bolted down.
    const gears=data.gears||[];
-   const featured=gears.find(g=>g.style>=3&&g.x>=0&&g.x<=width);
-   for(const mounted of gears.filter(g=>g.mounted||g===featured)){
+   for(const mounted of gears.filter(g=>g.mounted||g.bearing)){
     const bearing=make('div','clockwork-bearing-mount');
     bearing.style.left=px(mounted.x);bearing.style.top=px(mounted.y);
     bearing.style.width=px(mounted.n*2.3*mounted.scale*.82);
@@ -232,6 +234,8 @@ export function createClockworkCompositor(){
   if(v.mask!==mask){v.mask=mask;v.root.style.clipPath=mask?'path("'+mask+'")':'inset(100%)';}
   const exposed=items.filter(i=>i.top+i.height>sy&&i.top<sy+h);
   const spritePriority=new Map(),spriteTargets=[...exposed,...warmItems];
+  const firstRotor=new Map(),coveredWarm=new Set();
+  const preparing=warmItems.filter(i=>i.top+i.height>sy&&i.top<sy+h);
   const nearby=[...items,...warmItems].filter(i=>i.top+i.height>=sy-h*.45&&i.top<=sy+h*1.45);
   for(const p of v.planes){
    p.el.style.left='0px';p.el.style.top='0px';p.el.style.width=px(width);
@@ -261,9 +265,20 @@ export function createClockworkCompositor(){
      t.active=active;t.node.classList.toggle('clockwork-tile-idle',!active);
     }
     for(const rotor of t.rotors){
-     if(!pending.has(rotor.key))continue;
-     const priority=rotorPriority(t,rotor.g,spriteTargets,sy,h);
-     spritePriority.set(rotor.key,Math.min(priority,spritePriority.get(rotor.key)??Infinity));
+     if(pending.has(rotor.key)){
+      const priority=rotorPriority(t,rotor.g,spriteTargets,sy,h);
+      spritePriority.set(rotor.key,Math.min(priority,spritePriority.get(rotor.key)??Infinity));
+     }
+     if(rotor.g.large)continue;
+     for(const rect of preparing){
+      if(coveredWarm.has(rect)||!visibleRotor(rect,p,i,rotor.g,sy,h))continue;
+      if(rotor.state==='ready'){coveredWarm.add(rect);continue;}
+      if(!pending.has(rotor.key))continue;
+      const cy=i*SPAN+offset+rotor.g.y;
+      const score=Math.hypot((rotor.g.x-rect.left-rect.width*.5)/rect.width,
+       (cy-rect.top-rect.height*.5)/rect.height)-(p.layer*.12);
+      if(score<(firstRotor.get(rect)?.score??Infinity))firstRotor.set(rect,{key:rotor.key,score});
+     }
     }
     const mechanism=t.mechanism;
     if(mechanism){
@@ -292,6 +307,9 @@ export function createClockworkCompositor(){
     }
    }
   }
+  // For a cold bulk reveal, paint a visible gear in each opening before
+  // completing the long tail of cosmetic sprites across the tiles.
+  for(const [rect,{key}] of firstRotor)if(!coveredWarm.has(rect))spritePriority.set(key,.26);
   for(const [key,priority] of spritePriority)pending.get(key).priority=priority;
   updateTransforms();trim();
  }

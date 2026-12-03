@@ -3,9 +3,33 @@
 export const mechanismSize={
  belt:[262,218],
  cylinder:[312,148],
- escapement:[184,206]
+ escapement:[198,206]
 };
-const TAU=2*Math.PI;
+const PI=Math.PI,TAU=2*PI;
+export function spurOutline(n,module){
+ const pitch=n*module/2,root=pitch-1.25*module,tip=pitch+module;
+ const pressure=PI/9,base=pitch*Math.cos(pressure);
+ const involute=a=>Math.tan(a)-a;
+ // Standard 20° involute flanks with a little clearance at the pitch circle.
+ const pitchHalf=(PI/2-.06)/n+involute(pressure);
+ const start=Math.max(base,root);
+ const flank=Array.from({length:6},(_,i)=>{
+  const r=start+(tip-start)*i/5;
+  return [r,pitchHalf-involute(Math.acos(Math.min(1,base/r)))];
+ });
+ const points=[];
+ for(let i=0;i<n;i++){
+  const a=i*TAU/n;
+  const vertex=(r,t)=>points.push([r*Math.cos(a+t),r*Math.sin(a+t)]);
+  if(root<start)vertex(root,-flank[0][1]);
+  for(const [r,t] of flank)vertex(r,-t);
+  for(let j=flank.length-1;j>=0;j--)vertex(...flank[j]);
+  if(root<start)vertex(root,flank[0][1]);
+  const gap=(TAU/n-2*flank[0][1])/3;
+  for(let j=1;j<=2;j++)vertex(root,flank[0][1]+j*gap);
+ }
+ return points;
+}
 const NS='http://www.w3.org/2000/svg';
 const degrees=radians=>radians*180/Math.PI;
 const turn=(angle)=>`rotate(${angle}deg)`;
@@ -93,10 +117,37 @@ const beltLayouts=[
  [[47,54,24,1],[161,37,25,1],[216,111,25,1],[162,110,15,-1],[163,176,23,1],[45,151,26,1]]
 ];
 
-export const beltVariantCount=beltLayouts.length;
+export const beltVariantCount=7;
+function seeded(seed){
+ let state=seed>>>0;
+ return ()=>{
+  state=(Math.imul(state,1664525)+1013904223)>>>0;
+  return state/4294967296;
+ };
+}
+
 export function beltPulleys(variant,shape=0){
+ const R=seeded((shape+1)^Math.imul(variant+9,1597334677));
+ for(let attempt=0;attempt<45;attempt++){
+  const count=4+(variant+Math.floor(R()*6))%6;
+  const tall=variant%3===0,wide=variant%3===1;
+  const rx=tall?47+R()*21:77+R()*18,ry=wide?36+R()*19:66+R()*12;
+  const diagonal=(R()-.5)*(tall?58:38),tilt=(R()-.5)*.9;
+  const first=R()*TAU,inward=1+Math.floor(R()*Math.min(3,count-3));
+  const innerSlots=new Set();
+  while(innerSlots.size<inward)innerSlots.add(Math.floor(R()*count));
+  const wheels=Array.from({length:count},(_,i)=>{
+   const a=first+TAU/count*(i+(R()-.5)*.34);
+   const reverse=innerSlots.has(i),depth=reverse?.62+R()*.21:.88+R()*.15;
+   const ax=(rx*Math.cos(a)+diagonal*Math.sin(a))*depth,ay=ry*Math.sin(a)*depth;
+   const r=reverse?9+R()*6:14+R()*(count<7?16:12);
+   return {x:131+ax*Math.cos(tilt)-ay*Math.sin(tilt),y:109+ax*Math.sin(tilt)+ay*Math.cos(tilt),r,side:reverse?-1:1};
+  });
+  if(wheels.some(p=>p.x-p.r<10||p.x+p.r>252||p.y-p.r<10||p.y+p.r>208))continue;
+  if(validRoute(wheels))return wheels;
+ }
  const horizontal=.91+(shape&255)/255*.13,vertical=.90+((shape>>>8)&255)/255*.14;
- return beltLayouts[variant].map(([x,y,r,side])=>({
+ return beltLayouts[variant%beltLayouts.length].map(([x,y,r,side])=>({
   x:131+(x-131)*horizontal,y:109+(y-109)*vertical,r,side
  }));
 }
@@ -128,6 +179,42 @@ export function beltRoute(pulleys){
  }).join(' ')+' Z';
  const length=tangents.reduce((total,[a,b],i)=>total+Math.hypot(b[0]-a[0],b[1]-a[1])+Math.abs(arcs[i].sweep)*pulleys[i].r,0);
  return {d,length,tangents,arcs};
+}
+
+function distanceToRun(x,y,a,b){
+ const dx=b[0]-a[0],dy=b[1]-a[1],d=dx*dx+dy*dy;
+ const t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(d||1)));
+ return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);
+}
+
+function crossing(a,b,c,d){
+ const orient=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+ return orient(a,b,c)*orient(a,b,d)<0&&orient(c,d,a)*orient(c,d,b)<0;
+}
+
+export function validRoute(pulleys){
+ if(pulleys.some((p,i)=>pulleys.slice(i+1).some(q=>Math.hypot(p.x-q.x,p.y-q.y)<p.r+q.r+4)))return false;
+ const {tangents,arcs}=beltRoute(pulleys);
+ if(arcs.some(a=>!Number.isFinite(a.sweep)||Math.abs(a.sweep)<.19||Math.abs(a.sweep)>4.7))return false;
+ return tangents.every(([a,b],i)=>{
+  return tangents.slice(i+1).every(([c,d])=>!crossing(a,b,c,d))
+   &&pulleys.every((p,j)=>j===i||j===(i+1)%pulleys.length||distanceToRun(p.x,p.y,a,b)>p.r+3);
+ });
+}
+
+export function chainRollers(g,R){
+ const dx=g.x2-g.x,dy=g.y2-g.y,d=Math.hypot(dx,dy),nx=dy/d,ny=-dx/d;
+ const a={x:g.x,y:g.y,r:g.r1,side:1},b={x:g.x2,y:g.y2,r:g.r2,side:1};
+ const style=R();
+ if(style<.27)return [a,b];
+ const guide=(t,side)=>{
+  const radius=8+R()*6,reach=g.r1+(g.r2-g.r1)*t+radius-(8+R()*12);
+  return {x:g.x+dx*t+nx*side*reach,y:g.y+dy*t+ny*side*reach,r:radius,side:-1};
+ };
+ const right=style<.79?guide(.32+R()*.33,1):null;
+ const left=style>.47?guide(.29+R()*.38,-1):null;
+ const candidate=[a,...(right?[right]:[]),b,...(left?[left]:[])];
+ return validRoute(candidate)?candidate:[a,b];
 }
 
 function belt(svg,paint,spec){
@@ -168,6 +255,13 @@ export function cylinderPose(angle){
 function cylinder(svg,paint,spec){
  const assembly=draw(svg,'g',{transform:'translate(68 0)'});
  const w=[171,73],pivot=[39,78],axisSign=spec.mirrored?-1:1;
+ const bed=draw(svg,'g');
+ svg.insertBefore(bed,assembly);
+ block(bed,8,117,263,13,paint.iron,'#393029',4);
+ block(bed,13,125,249,9,'#211a16','#30241c',2);
+ path(bed,'M30 96H53L69 127H18Z',paint.iron,'#3b3027',1.8);
+ path(bed,'M100 123L118 85L132 123Z',paint.iron,'#352a22',1.8);
+ for(const x of [23,69,120,224,254])bolt(bed,x,123,3.4);
  const phase=spec.phase*axisSign,dir=Math.sign(spec.speed)*axisSign,period=TAU/Math.abs(spec.speed);
  // The mounted feed pump is plumbed into the cylinder's fixed trunnion.
  block(svg,9,96,59,21,paint.iron,'#382a21',4);
@@ -226,6 +320,19 @@ function toothRing(x,y,n,root,tip){
  return 'M'+points.join(' L')+' Z';
 }
 
+function spur(parent,x,y,n,module,paint){
+ const g=rotatePart(draw(parent,'g'),[x,y]),r=n*module/2;
+ const vertices=spurOutline(n,module).map(([px,py])=>`${x+px},${y+py}`);
+ path(g,'M'+vertices.join(' L')+' Z',paint.brass,'#2e241c',.8);
+ circle(g,x,y,r*.74,'#211b17','#685441',.9);
+ for(let i=0;i<6;i++){
+  const a=i*TAU/6;
+  path(g,`M${x} ${y}L${x+Math.cos(a)*r*.75} ${y+Math.sin(a)*r*.75}`,'none',paint.iron,r*.17);
+ }
+ circle(g,x,y,r*.23,paint.shaft,'#382c23',1);
+ return g;
+}
+
 function escapement(svg,paint,spec){
  const x=106,y=98,r=38,pivot=[106,46],palletX=30,palletY=24;
  const winder=rotatePart(draw(svg,'g'),[41,105]);
@@ -237,7 +344,7 @@ function escapement(svg,paint,spec){
  circle(svg,86,102,13,paint.brass);
  const shaftPhase=spec.phase*(spec.mirrored?-1:1);
  const shaftDir=Math.sign(spec.speed)*(spec.mirrored?-1:1);
- path(svg,'M35 37H147M47 98H137M43 37V110M139 37V110','none','#211d18',13);
+ path(svg,'M35 37H147M47 98H175M43 37V136H175M139 37V110','none','#211d18',13);
  path(svg,'M43 37V110M139 37V110','none','#595045',3);
  bolt(svg,43,39);bolt(svg,139,39);
  support(svg,x,y,22,paint);
@@ -246,12 +353,17 @@ function escapement(svg,paint,spec){
  circle(pendulum,106,170,17,paint.brass,'#29211a',2);
  circle(pendulum,106,170,13,'none','#a684574c',1);
  bolt(pendulum,106,170,3);
+ const gearModule=1.55,pinionTeeth=24,followerTeeth=36;
+ const followerX=x+(pinionTeeth+followerTeeth)*gearModule/2;
+ support(svg,followerX,y,12,paint,4);
+ const follower=spur(svg,followerX,y,followerTeeth,gearModule,paint);
  const escapeWheel=rotatePart(draw(svg,'g'),[x,y]);
  path(escapeWheel,toothRing(x,y,ESCAPE_TEETH,31,r),paint.brass,'#2c2118',1.2);
  circle(escapeWheel,x,y,27,'#201b16','#8a6d48',1);
  for(const a of [0,TAU/3,TAU*2/3])
   path(escapeWheel,`M${x} ${y}L${x+27*Math.cos(a)} ${y+27*Math.sin(a)}`,'none',paint.brass,7);
  circle(escapeWheel,x,y,10,paint.shaft);bolt(escapeWheel,x,y,3.5);
+ const pinion=spur(svg,x,y,pinionTeeth,gearModule,paint);
  const anchor=rotatePart(draw(svg,'g'),pivot);
  const bow='M76 70Q88 58 106 46Q124 58 136 70';
  path(anchor,bow,'none','#261f17',10);
@@ -270,16 +382,19 @@ function escapement(svg,paint,spec){
   palletX*Math.cos(swing)-palletY*Math.sin(swing)));
  const initial=lockAngle-ESCAPE_PITCH*.09;
  const leftAdvance=((-180-2*lockAngle)%ESCAPE_PITCH+ESCAPE_PITCH)%ESCAPE_PITCH;
- const steps=[],half=1/(ESCAPE_TEETH*2);
+ const steps=[],output=[],half=1/(ESCAPE_TEETH*2);
  for(let i=0;i<ESCAPE_TEETH*2;i++){
   const start=i*half,base=initial+Math.floor(i/2)*ESCAPE_PITCH;
   const from=base+(i%2?leftAdvance:0),to=base+(i%2?ESCAPE_PITCH:leftAdvance);
-  steps.push({offset:start,transform:turn(from)},
-   {offset:start+.39*half,transform:turn(from)},
-   {offset:start+.61*half,transform:turn(to)},
-   {offset:(i+1)*half,transform:turn(to)});
+  for(const [offset,angle] of [[start,from],[start+.39*half,from],[start+.61*half,to],[(i+1)*half,to]]){
+   steps.push({offset,transform:turn(angle)});
+   const followerAngle=180-180/followerTeeth-angle*pinionTeeth/followerTeeth;
+   output.push({offset,transform:turn(followerAngle)});
+  }
  }
- return [motion(pendulum,bob,beat),motion(anchor,bob,beat),motion(escapeWheel,steps,beat*ESCAPE_TEETH),
+ const period=beat*ESCAPE_TEETH;
+ return [motion(pendulum,bob,beat),motion(anchor,bob,beat),motion(escapeWheel,steps,period),
+  motion(pinion,steps,period),motion(follower,output,period),
   motion(winder,[{transform:turn(shaftPhase)},{transform:turn(shaftPhase+shaftDir*360)}],TAU/Math.abs(spec.speed))];
 }
 
@@ -292,5 +407,14 @@ export function mountMechanism(parent,spec,light,id){
  Object.assign(svg.style,{position:'absolute',zIndex:'2',pointerEvents:'none',
   left:`${spec.x-spec.width/2}px`,top:`${spec.y-spec.height/2}px`,width:`${spec.width}px`,
   height:`${spec.height}px`,overflow:'hidden',transform:spec.mirrored?'scaleX(-1)':''});
- return builders[spec.kind](svg,palette(svg,id,light),spec).filter(Boolean);
+ const animations=builders[spec.kind](svg,palette(svg,id,light),spec).filter(Boolean);
+ const exposure={cylinder:.79,belt:.73,escapement:.70}[spec.kind]+(light?.04:0);
+ for(const element of svg.querySelectorAll('[fill],[stroke],[stop-color]'))for(const attr of ['fill','stroke','stop-color']){
+  const value=element.getAttribute(attr);
+  if(!value||!/^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(value))continue;
+  const rgb=value.slice(1,7).match(/../g).map(channel=>
+   Math.round(parseInt(channel,16)*exposure).toString(16).padStart(2,'0')).join('');
+  element.setAttribute(attr,'#'+rgb+value.slice(7));
+ }
+ return animations;
 }

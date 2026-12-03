@@ -1,6 +1,6 @@
 /* Lazy-loaded, perspective-rendered clockwork chamber. Original procedural geometry. */
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import {beltVariantCount,mechanismPorts,mechanismSize} from './clockwork-mechanisms.js?v=2';
+import {beltVariantCount,chainRollers,mechanismPorts,mechanismSize,spurOutline} from './clockwork-mechanisms.js?v=3';
 const PI=Math.PI,TAU=2*PI;
 function random(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 // All distances in the bake layout are in tile-space pixels.
@@ -21,30 +21,7 @@ function segmentClearance(a,b){
   distanceToSegment(u1,v1,...a),distanceToSegment(u2,v2,...a));
 }
 
-function spurOutline(n,module){
- const pitch=n*module/2,root=pitch-1.25*module,tip=pitch+module;
- const pressure=PI/9,base=pitch*Math.cos(pressure);
- const involute=a=>Math.tan(a)-a;
- // Standard 20° involute flanks with a little clearance at the pitch circle.
- const pitchHalf=(PI/2-.06)/n+involute(pressure);
- const start=Math.max(base,root);
- const flank=Array.from({length:6},(_,i)=>{
-  const r=start+(tip-start)*i/5;
-  return [r,pitchHalf-involute(Math.acos(Math.min(1,base/r)))];
- });
- const points=[];
- for(let i=0;i<n;i++){
-  const a=i*TAU/n;
-  const vertex=(r,t)=>points.push([r*Math.cos(a+t),r*Math.sin(a+t)]);
-  if(root<start)vertex(root,-flank[0][1]);
-  for(const [r,t] of flank)vertex(r,-t);
-  for(let j=flank.length-1;j>=0;j--)vertex(...flank[j]);
-  if(root<start)vertex(root,flank[0][1]);
-  const gap=(TAU/n-2*flank[0][1])/3;
-  for(let j=1;j<=2;j++)vertex(root,flank[0][1]+j*gap);
- }
- return points;
-}
+
 
 export function createClockwork(options={}){
  const {canvas=null,pixelRatio=1,worker=false,bake=false,lightTheme=false,worldSeed=53801}=options,makeCanvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
@@ -270,7 +247,7 @@ export function createClockwork(options={}){
   function addTrain(x,y,ns,ang,phase,speed,style=0,sc=scale){
    let oldN=ns[0],px=x,py=y,ph=phase,sp=speed;
    for(let k=0;k<ns.length;k++){const n=ns[k];if(k){const a=ang+(k-1)*(k%2?0:.95),dist=module*sc*(oldN+n)/2;px+=Math.cos(a)*dist;py+=Math.sin(a)*dist;ph=a+PI+(oldN/n)*a-PI/n-(oldN/n)*ph;sp=-sp*oldN/n;}
-    const material=[0,0,1,0,2,0,1,3][(style+k*3)%8],form=layer===2&&k===0&&style%2===0?(n===56?3:n===42?4:0):k%3===2?2:k%2;G.push({x:px,y:py,n,material,style:form,scale:sc,phase:ph,speed:sp,large:false});oldN=n;
+    const material=[0,0,1,0,2,0,1,3][(style+k*3)%8],form=layer===2&&k===0&&style%2===0?(n===56?3:n===42?4:0):k%3===2?2:k%2;G.push({x:px,y:py,n,material,style:form,scale:sc,phase:ph,speed:sp,large:false,bearing:layer>=0&&k===0});oldN=n;
    }
   }
   const footprint=g=>(g.n/2+1)*module*g.scale;
@@ -313,14 +290,14 @@ export function createClockwork(options={}){
   const crossDrive=layer===1&&w>=360?seamDrive(w,Math.floor(index/2),module):null;
   const shift=index%2!==0?BAKE_SPAN:0;
   const driveSegment=crossDrive&&[crossDrive.chain.x,crossDrive.chain.y-shift,crossDrive.chain.x2,crossDrive.chain.y2-shift];
-  const driveRadius=crossDrive&&Math.max(crossDrive.chain.r1,crossDrive.chain.r2)+12;
+  const driveRadius=crossDrive&&Math.max(crossDrive.chain.r1,crossDrive.chain.r2)+26;
   function fits(gs){
    return gs.every(g=>{
     const r=footprint(g);
     return g.x>=-r*.15&&g.x<=w+r*.15&&g.y-r>=8&&g.y+r<=BAKE_SPAN-8
      &&(!driveSegment||distanceToSegment(g.x,g.y,...driveSegment)>r+driveRadius)
      &&obstacles.every(o=>distanceToSegment(g.x,g.y,...o.segment)>r+o.radius+8)
-     &&chains.every(c=>distanceToSegment(g.x,g.y,c.x,c.y,c.x2,c.y2)>r+Math.max(c.r1,c.r2)+10)
+     &&chains.every(c=>distanceToSegment(g.x,g.y,c.x,c.y,c.x2,c.y2)>r+Math.max(c.r1,c.r2)+26)
      &&G.every(h=>disjoint(g,h));
    })&&gs.every((g,i)=>gs.every((h,j)=>Math.abs(i-j)<=1||disjoint(g,h)));
   }
@@ -329,9 +306,10 @@ export function createClockwork(options={}){
    for(let trial=0;trial<12;trial++){
     const sc=scale*(.58+R()*.16),n1=24,n2=42,r1=n1*module*sc/2,r2=n2*module*sc/2,angle=R()<.45?PI/2+(R()-.5)*.55:(R()-.5)*.60,dist=r1+r2+60+R()*70;
     const x=w*(.15+R()*.65),y=100+R()*590,x2=x+Math.cos(angle)*dist,y2=y+Math.sin(angle)*dist,speed=(R()<.5?-1:1)*(.00010+R()*.00008);
-    const gs=[{x,y,n:n1,material:2,style:1,scale:sc,phase:R()*TAU,speed},{x:x2,y:y2,n:n2,material:1,style:0,scale:sc,phase:R()*TAU,speed:speed*n1/n2}];
-    if(!fits(gs)||obstacles.some(o=>segmentClearance([x,y,x2,y2],o.segment)<=Math.max(r1,r2)+o.radius+10))continue;
-    G.push(...gs);chains.push({x,y,x2,y2,r1,r2,velocity:speed*r1});break;
+    const gs=[{x,y,n:n1,material:2,style:1,scale:sc,phase:R()*TAU,speed,bearing:true},{x:x2,y:y2,n:n2,material:1,style:0,scale:sc,phase:R()*TAU,speed:speed*n1/n2,bearing:true}];
+    if(!fits(gs)||obstacles.some(o=>segmentClearance([x,y,x2,y2],o.segment)<=Math.max(r1,r2)+o.radius+26))continue;
+    const chain={x,y,x2,y2,r1,r2,velocity:speed*r1};
+    G.push(...gs);chains.push({...chain,rollers:chainRollers(chain,R)});break;
    }
   }
   const cols=Math.max(1,Math.min(5,Math.round(w/320))),rows=3,attempts=cols*rows*5;
@@ -352,7 +330,7 @@ export function createClockwork(options={}){
    }
   }
   if(crossDrive&&index%2===0){G.push(...crossDrive.gears);chains.push(crossDrive.chain);}
-  const hardware=obstacles.concat(chains.map(c=>({segment:[c.x,c.y,c.x2,c.y2],radius:Math.max(c.r1,c.r2)+8})));
+  const hardware=obstacles.concat(chains.map(c=>({segment:[c.x,c.y,c.x2,c.y2],radius:Math.max(c.r1,c.r2)+24})));
   if(driveSegment)hardware.push({segment:driveSegment,radius:driveRadius});
   const mechanism=fitMechanism(w,index,layer,G,hardware,footprint,plumbing.pipes);
   return {gears:G,steam,lamps,chains,sparks,fans,random:R,plumbing,mechanism};
@@ -374,6 +352,7 @@ export function createClockwork(options={}){
   const kind=['escapement','belt','cylinder'][layer];
   if(!kind||!gears.length)return null;
   const R=random((worldSeed^Math.imul(index+8561,88117)^Math.imul(layer+29,41863))|0);
+  if(kind==='belt'&&R()>=.23)return null;
   const nominalScale=Math.min(kind==='belt'?1.05:1.13,Math.max(.64,w/1170))*(.90+R()*.17);
   const [nominalWidth,nominalHeight]=mechanismSize[kind];
   const margin=9,firstVariant=Math.floor(R()*beltVariantCount),firstGear=Math.floor(R()*gears.length);
@@ -384,11 +363,11 @@ export function createClockwork(options={}){
    const scale=size*nominalScale,width=nominalWidth*scale,height=nominalHeight*scale;
    if(width+2*margin>=w)continue;
    for(let j=0;j<(kind==='belt'?beltVariantCount:1);j++){
-    const variant=(firstVariant+j)%beltVariantCount;
+    const variant=(firstVariant+j)%beltVariantCount,ports=mechanismPorts(kind,variant,shape);
     for(let k=0;k<gears.length;k++){
      const host=drives[kind==='cylinder'?k:(k+firstGear)%drives.length];
      if(host.n<(kind==='cylinder'?18:24)||host.y>BAKE_SPAN||host.large||host.mounted)continue;
-     for(const mirrored of [firstMirror,!firstMirror])for(const port of mechanismPorts(kind,variant,shape)){
+     for(const mirrored of [firstMirror,!firstMirror])for(const port of ports){
       if(kind==='belt'&&port.r*scale>footprint(host)*.90)continue;
       const localX=mirrored?nominalWidth-port.x:port.x;
       const x=host.x+(nominalWidth/2-localX)*scale,y=host.y+(nominalHeight/2-port.y)*scale;
@@ -430,7 +409,8 @@ export function createClockwork(options={}){
    {x,y,n:n1,material:2,style:1,scale,phase,speed,mounted:true},
    {x:x2,y:y2,n:n2,material:1,style:0,scale,phase,speed:speed*n1/n2,mounted:true}
   ];
-  return {gears,chain:{x,y,x2,y2,r1,r2,velocity:speed*r1}};
+  const chain={x,y,x2,y2,r1,r2,velocity:speed*r1};
+  return {gears,chain:{...chain,rollers:chainRollers(chain,R)}};
  }
 
  function deepGiantCandidate(w,index,module){

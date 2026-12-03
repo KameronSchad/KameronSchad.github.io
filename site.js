@@ -200,7 +200,7 @@ body{font-size:15px;line-height:1.57}
   function makeScene(){
    if(!restoreButton){restoreButton=document.createElement('button');restoreButton.type='button';restoreButton.className='mechanical-restore';restoreButton.textContent='Reassemble panels ↻';restoreButton.hidden=true;document.body.append(restoreButton);restoreButton.addEventListener('click',restore);}
    if(!chamber&&!chamberLoading&&!chamberFailed){
-    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=6',script?script.src:location.href);
+    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=7',script?script.src:location.href);
     import(url.href).then(m=>{chamber=m.createClockworkCompositor();requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork compositor unavailable',e);}).finally(()=>{chamberLoading=false;});
    }
   }

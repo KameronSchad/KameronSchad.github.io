@@ -116,7 +116,7 @@ export function createClockwork(options={}){
   const cv=bakeView(group,side,side,0,false,Math.max(1.4,dpr));disposeBaked(group);return {canvas:cv,side,pitch:r};
  }
  function tileLayout(w,index,layer){
-  const R=random(53801+index*971+layer*13131),G=[],steam=[],lamps=[],W=w/2;
+  const R=random(53801+index*971+layer*13131),G=[],steam=[],lamps=[],W=w/2;if(layer<0)return {gears:G,steam,lamps,random:R};
   const module=BAKE_MODULE,scale=[.68,.86,1.03][layer];
   const nOptions=[18,24,32,42,56];
   function addTrain(x,y,ns,ang,phase,speed,style=0,sc=scale){
@@ -134,6 +134,7 @@ export function createClockwork(options={}){
   }
   return {gears:G,steam,lamps,random:R};
  }
+ function artworkBlob(cv,quality){return typeof cv.convertToBlob==='function'?cv.convertToBlob({type:'image/webp',quality}):new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed')),'image/webp',quality));}
  async function bakeTile(w,index,layer,dpr){
   const layout=tileLayout(w,index,layer),R=layout.random,group=new T.Group(),W=w*.55,S=BAKE_SPAN;
   // Rear metal backing uses a fixed tile seam; other layers are transparent.
@@ -158,10 +159,10 @@ export function createClockwork(options={}){
    for(const item of moving){if(item.parent!==group)continue;if(item.vapor){item.group.visible=false;}else if(item.osc)item.group.rotation.z=item.phase*.25;}
   }
   // Leave all animated gear surfaces out of the tile. They are shared sprites.
-  const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await cv.convertToBlob({type:'image/webp',quality:.94});
+  const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(cv,.94);
   disposeBaked(group);return {blob,gears:layer<0?[]:layout.gears,steam:layout.steam,lamps:layout.lamps};
  }
- async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await canvas.convertToBlob({type:'image/webp',quality:.96}),side,pitch};}
+ async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(canvas,.96),side,pitch};}
 
  return {render,canvas:renderer.domElement,bakeTile,bakeSprite};
 }

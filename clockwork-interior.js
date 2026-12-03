@@ -56,8 +56,8 @@ export function createClockwork(options={}){
   // Tooth flank widths approximate a standard external spur tooth; matched pitch circles mesh.
   for(let i=0;i<n;i++){for(const [a,r] of [[-.50,root],[-.32,root],[-.22,outer],[.22,outer],[.32,root],[.50,root]]){const th=(i+a)*TAU/n,x=r*Math.cos(th),y=r*Math.sin(th);if(i===0&&a===-.50)s.moveTo(x,y);else s.lineTo(x,y);}}s.closePath();
   const hole=(x,y,r)=>{const p=new T.Path();p.absarc(x,y,r,0,TAU,true);s.holes.push(p);};
-  hole(0,0,Math.max(3,pitch*.105));if(n>=24&&style!==2){const count=style===0?5:7,rr=pitch*.55,hr=pitch*(style===0?.25:.19);for(let i=0;i<count;i++)hole(rr*Math.cos(i*TAU/count),rr*Math.sin(i*TAU/count),hr);}
-  const geo=new T.ExtrudeGeometry(s,{depth,steps:1,bevelEnabled:true,bevelThickness:Math.min(1.8,module*.37),bevelSize:Math.min(1.4,module*.29),bevelSegments:2,curveSegments:16});geo.translate(0,0,-depth/2);
+  hole(0,0,Math.max(3,pitch*.105));if(n>=24&&style!==2){const count=style===0?5:7,rr=pitch*.53,hr=pitch*(style===0?.235:.175);for(let i=0;i<count;i++)hole(rr*Math.cos(i*TAU/count),rr*Math.sin(i*TAU/count),hr);}
+  const geo=new T.ExtrudeGeometry(s,{depth,steps:1,bevelEnabled:true,bevelThickness:Math.min(2.0,module*.43),bevelSize:Math.min(1.6,module*.34),bevelSegments:2,curveSegments:16});geo.translate(0,0,-depth/2);
   const uv=geo.attributes.uv,pos=geo.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/(pitch*2)+.5,pos.getY(i)/(pitch*2)+.5);uv.needsUpdate=true;geo.computeVertexNormals();gcache.set(key,geo);return geo;}
  // Batch static geometry by material, preserving the individual moving assemblies.
  function batch(parent){const groups=new Map();for(const o of [...parent.children]){if(!o.isMesh||Array.isArray(o.material))continue;const key=o.material.uuid;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o);}
@@ -68,7 +68,11 @@ export function createClockwork(options={}){
  function gear(parent,x,y,z,n,module,depth,material,style,phase,speed){
   const key=[n,module,depth,material.uuid,style].join(':');let template=gearTemplates.get(key);
   if(!template){template=new T.Group();const g=new T.Mesh(gearGeo(n,module,depth,style),wornMetal(material));template.add(g);const r=n*module/2;
-   for(const [radius,tube,zz] of [[r*.83,Math.max(.7,module*.13),depth/2+1],[r*.19,module*.25,depth/2+3]]){const ring=new T.Mesh(new T.TorusGeometry(radius,tube,6,48),material);ring.position.z=zz;template.add(ring);}
+   // Raised machined rim, contrasting hub collar and radial bolt heads.
+   const rim=new T.Mesh(new T.TorusGeometry(r*.875,Math.max(.8,module*.21),10,72),wornMetal(material));rim.position.z=depth/2+1.5;template.add(rim);
+   const hub=cylinder(template,0,0,depth/2+2,r*.225,5,iron);cylinder(template,0,0,depth/2+5,r*.19,5,material);
+   const bolts=n>=32?6:4;for(let k=0;k<bolts;k++){const a=k*TAU/bolts;const boltHead=new T.Mesh(new T.CylinderGeometry(module*.37,module*.37,2.4,6),bolt);boltHead.rotation.x=PI/2;boltHead.position.set(r*.17*Math.cos(a),r*.17*Math.sin(a),depth/2+9);template.add(boltHead);}
+   for(const [radius,tube,zz] of [[r*.79,Math.max(.55,module*.10),depth/2+.6],[r*.235,module*.18,depth/2+3]]){const ring=new T.Mesh(new T.TorusGeometry(radius,tube,6,48),material);ring.position.z=zz;template.add(ring);}
    cylinder(template,0,0,depth/2+5,r*.135,10,bolt);cylinder(template,0,0,depth/2+12,r*.07,8,iron);batch(template);template.traverse(o=>{if(o.isMesh)sharedGearGeometry.add(o.geometry);});gearTemplates.set(key,template);
   }
   const group=template.clone(true);group.position.set(x,y,z);parent.add(group);moving.push({parent,group,phase,speed});return group;
@@ -165,12 +169,12 @@ export function createClockwork(options={}){
  function disposeBaked(group){for(let i=lights.length-1;i>=0;i--)if(lights[i].parent===group)lights.splice(i,1);for(let i=moving.length-1;i>=0;i--)if(moving[i].parent===group)moving.splice(i,1);group.traverse(o=>{if(o.isMesh&&o.geometry!==cylGeo&&o.geometry!==sphereGeo&&!sharedGearGeometry.has(o.geometry)&&![...gcache.values()].includes(o.geometry))o.geometry.dispose();if(o.isSprite)o.material.dispose();});}
  function makeGearSprite(spec,dpr){
   const group=new T.Group(),n=spec.n,r=n*BAKE_MODULE/2,side=Math.ceil(2*(r+BAKE_MODULE+5));
-  gear(group,0,0,0,n,BAKE_MODULE,Math.max(7,BAKE_MODULE*2),colors[spec.material],spec.style,0,0);
+  gear(group,0,0,0,n,BAKE_MODULE,Math.max(10,BAKE_MODULE*2.7),colors[spec.material],spec.style,0,0);
   // Render large wheels at their actual display scale, not a magnified 950px sprite.
   const giant=n===144||spec.large;const cv=bakeView(group,side,side,0,false,giant?Math.max(4.8,dpr):Math.max(1.4,dpr),giant?4096:2048);disposeBaked(group);return {canvas:cv,side,pitch:r};
  }
  function tileLayout(w,index,layer){
-  const R=random((worldSeed^Math.imul(index+12345,971)^Math.imul(layer+7,13131))|0),G=[],steam=[],lamps=[],chains=[],linkages=[],W=w/2;if(layer===-1)return {gears:G,steam,lamps,chains,linkages,random:R};
+  const R=random((worldSeed^Math.imul(index+12345,971)^Math.imul(layer+7,13131))|0),G=[],steam=[],lamps=[],chains=[],sparks=[],W=w/2;if(layer===-1)return {gears:G,steam,lamps,chains,sparks,random:R};
   const module=BAKE_MODULE,scale=layer===-2?.49:[.68,.86,1.03][layer];
   const nOptions=[18,24,32,42,56];
   function addTrain(x,y,ns,ang,phase,speed,style=0,sc=scale){
@@ -195,27 +199,40 @@ export function createClockwork(options={}){
     const x=(i+.3+R()*.4)*w/Math.max(2,Math.min(4,Math.floor(w/380))),y=160+R()*580;
     addTrain(x,y,[42,18],R()*TAU,R()*TAU,.000037+R()*.00003,i,scale);
    }
-   return {gears:G,steam,lamps,chains,linkages,random:R};
+   return {gears:G,steam,lamps,chains,sparks,random:R};
   }
-  const cols=Math.max(1,Math.min(5,Math.round(w/(260+R()*220))));
-  const rows=R()<.34?1:R()<.60?2:3,offset=R()*.45-.225;
-  for(let row=0;row<rows;row++)for(let i=0;i<cols;i++){
-   if(R()<.19&&cols*rows>2)continue;
-   const x=(i+.15+R()*.70+offset)*w/cols,y=(row+.15+R()*.70)*BAKE_SPAN/rows;
-   const ns=[nOptions[1+Math.floor(R()*4)],nOptions[Math.floor(R()*3)]];if(R()<.30)ns.push(nOptions[Math.floor(R()*3)]);
-   const sc=scale*(.72+R()*.54),dir=R()<.5?-1:1;addTrain(x,y,ns,R()*TAU,R()*TAU,dir*(.000065+R()*.00012)*(layer===0?.72:1),Math.floor(R()*8),sc);
+  // Compose complete drive assemblies around staggered equipment bays.
+  // Unrelated wheels on the same depth plane may not intersect. Meshing
+  // wheels within a train share a module, pitch contact, phase and ratio.
+  const footprint=g=>g.n*module*g.scale/2+module*g.scale;
+  function fits(gs){return gs.every(g=>g.x>=-footprint(g)*.15&&g.x<=w+footprint(g)*.15&&g.y-footprint(g)>=8&&g.y+footprint(g)<=BAKE_SPAN-8&&G.every(h=>Math.hypot(g.x-h.x,g.y-h.y)>footprint(g)+footprint(h)+9))&&gs.every((g,i)=>gs.every((h,j)=>Math.abs(i-j)<=1||Math.hypot(g.x-h.x,g.y-h.y)>footprint(g)+footprint(h)+5));}
+  // Reserve a physically linked chain drive before filling the other bays.
+  if(layer>0&&w>450&&R()<.87){
+   for(let trial=0;trial<12;trial++){
+    const sc=scale*(.58+R()*.16),n1=24,n2=42,r1=n1*module*sc/2,r2=n2*module*sc/2,angle=R()<.45?PI/2+(R()-.5)*.55:(R()-.5)*.60,dist=r1+r2+60+R()*70;
+    const x=w*(.15+R()*.65),y=100+R()*590,x2=x+Math.cos(angle)*dist,y2=y+Math.sin(angle)*dist,speed=(R()<.5?-1:1)*(.00010+R()*.00008);
+    const gs=[{x,y,n:n1,material:2,style:1,scale:sc,phase:R()*TAU,speed},{x:x2,y:y2,n:n2,material:1,style:0,scale:sc,phase:R()*TAU,speed:speed*n1/n2}];
+    if(!fits(gs))continue;G.push(...gs);chains.push({x,y,x2,y2,r1,r2,velocity:speed*r1});break;
+   }
   }
-  // Offset sprockets with a closed, external-tangent chain loop. Both wheels
-  // turn the same way, with equal chain velocity at their pitch circles.
-  if(layer>0){
-   const x=w*(.23+R()*.20),y=310+R()*90,n1=24,n2=42,sc=scale*.73,r1=n1*module*sc/2,r2=n2*module*sc/2;
-   const angle=(R()-.5)*.38,dist=Math.max(r1+r2+70,180),x2=x+Math.cos(angle)*dist,y2=y+Math.sin(angle)*dist;
-   if(x2+r2<w-10){const speed=.00015+R()*.00004;G.push({x,y,n:n1,material:0,style:1,scale:sc,phase:0,speed},{x:x2,y:y2,n:n2,material:1,style:0,scale:sc,phase:0,speed:speed*n1/n2});chains.push({x,y,x2,y2,r1,r2,velocity:speed*r1});}
-   // Crank and connecting rod between two synchronized eccentric pins.
-   const cx=w*(.57+R()*.14),cy=755+R()*28,rr=24*module*scale*.58/2,len=135;
-   if(cx+len+rr<w-5){const speed=.00016,sc2=scale*.58;G.push({x:cx,y:cy,n:24,material:0,style:2,scale:sc2,phase:0,speed},{x:cx+len,y:cy,n:24,material:2,style:2,scale:sc2,phase:0,speed});linkages.push({x:cx,y:cy,len,throw:rr*.53,speed});}
+  const cols=Math.max(1,Math.min(5,Math.round(w/320))),rows=3,attempts=cols*rows*5;
+  const target=Math.max(3,Math.round(w/180))+(layer===2?2:0);
+  let trains=0;
+  for(let i=0;i<attempts&&trains<target;i++){
+   const col=i%cols,row=Math.floor(i/cols)%rows;
+   const x=(col+.24+R()*.52)*w/cols,y=(row+.25+R()*.50)*BAKE_SPAN/rows;
+   const sc=scale*(.69+R()*.40),ns=[nOptions[2+Math.floor(R()*3)],nOptions[Math.floor(R()*2)]];
+   if(R()<.52)ns.push(nOptions[Math.floor(R()*3)]);
+   const start=G.length,ang=(col%2?PI:0)+(R()-.5)*1.8;
+   addTrain(x,y,ns,ang,R()*TAU,(R()<.5?-1:1)*(.000065+R()*.00010)*(layer===0?.65:1),Math.floor(R()*8),sc);
+   const trial=G.splice(start);if(!fits(trial))continue;
+   G.push(...trial);trains++;
+   // Infrequent friction sparks originate at a real pitch-circle contact.
+   if(layer>0&&sparks.length===0&&R()<.32){
+    const [g,h]=trial,frac=g.n/(g.n+h.n);sparks.push({x:g.x+(h.x-g.x)*frac,y:g.y+(h.y-g.y)*frac,period:15+R()*18,phase:R()*18,dir:R()<.5?-1:1});
+   }
   }
-  return {gears:G,steam,lamps,chains,linkages,random:R};
+  return {gears:G,steam,lamps,chains,sparks,random:R};
  }
  // Apply atmospheric depth once at bake time, not with layer opacity or
  // expensive live CSS filters. Preserve alpha exactly: solid metal remains
@@ -223,7 +240,7 @@ export function createClockwork(options={}){
  function gradeDepth(source,layer,giant=false,isGear=false){
   const cv=makeCanvas();cv.width=source.width;cv.height=source.height;const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0);
   const im=ctx.getImageData(0,0,cv.width,cv.height),d=im.data;
-  const [exposure,sat]=giant?[.40,.38]:layer===-1?[.15,.24]:layer===-2?[.23,.28]:layer===0?[.38,.44]:layer===1?[.61,.63]:[.87,.79];
+  const [exposure,sat]=giant?[.43,.35]:layer===-1?[.13,.22]:layer===-2?[.22,.27]:layer===0?[.38,.43]:layer===1?[.62,.57]:[.90,.72];
   const e=exposure*(lightTheme?1.13:1);
   for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const y=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];for(let k=0;k<3;k++)d[i+k]=Math.min(255,e*(y+(d[i+k]-y)*sat));}
   ctx.putImageData(im,0,0);
@@ -260,21 +277,6 @@ export function createClockwork(options={}){
     }
    }
   }else{
-   // Occasional structural ribs and recessed bearing supports anchor the
-   // machinery in space. Repeating transverse members recede by scale and
-   // illumination, rather than placing every gear directly on the wall.
-   if(layer===-2||layer===0){
-    const beamY=-(layer===-2?100:680),beamZ=-24,beamH=layer===-2?13:19;
-    box(group,0,beamY,beamZ,w+80,beamH,17,iron);
-    box(group,0,beamY+beamH*.39,beamZ+9,w+80,3,3,steel);
-    const spacing=layer===-2?Math.max(180,w/5):Math.max(270,w/3);
-    for(let xx=-w/2+spacing*.5;xx<w/2;xx+=spacing){
-     const dir=xx<0?1:-1,reach=layer===-2?43:65;
-     const strut=new T.Mesh(new T.BoxGeometry(12,Math.hypot(reach,95),12),iron);
-     strut.position.set(xx+dir*reach*.5,beamY-47.5,beamZ-12);strut.rotation.z=dir*Math.atan2(reach,95);group.add(strut);
-     cylinder(group,xx,beamY,beamZ+11,4.5,5,bolt);
-    }
-   }
    // Each pipe enters and leaves its tile at the same lane and diameter.
    // Curved jogs, collars, connected gauges and real relief outlets.
    const laneR=random((worldSeed^Math.imul(layer+13,9137)^0x1fa571)|0),count=layer===-2?2:w<680?2+Math.floor(laneR()*2):2+Math.floor(laneR()*3);
@@ -292,7 +294,7 @@ export function createClockwork(options={}){
   }
   // Leave all animated gear surfaces out of the tile. They are shared sprites.
   const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer),.96);
-  disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,linkages:layout.linkages};
+  disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,sparks:layout.sparks};
  }
  async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2,spec.n===144,true),.99),side,pitch};}
 

@@ -14,11 +14,16 @@ export function createClockwork(options={}){
  const rng=random(18237),texCanvas=makeCanvas();texCanvas.width=texCanvas.height=256;const tc=texCanvas.getContext('2d'),im=tc.createImageData(256,256);
  // Fine machining scratches mixed with larger mottling; neutral map for metals.
  const coarse=Array.from({length:256},()=>rng());function noise(x,y){const fx=x/16,fy=y/16,ix=Math.floor(fx)%16,iy=Math.floor(fy)%16,tx=fx%1,ty=fy%1;const a=coarse[iy*16+ix],b=coarse[iy*16+(ix+1)%16],c=coarse[((iy+1)%16)*16+ix],d=coarse[((iy+1)%16)*16+(ix+1)%16];return a*(1-tx)*(1-ty)+b*tx*(1-ty)+c*(1-tx)*ty+d*tx*ty;}
- for(let y=0;y<256;y++)for(let x=0;x<256;x++){const v=Math.max(18,Math.min(247,133+noise(x,y)*100+(rng()-.5)*62+Math.sin(y*2.7)*10));const i=4*(y*256+x);im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;}tc.putImageData(im,0,0);
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){const v=Math.max(18,Math.min(247,179+noise(x,y)*37+(rng()-.5)*16+Math.sin(y*2.7)*2));const i=4*(y*256+x);im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;}tc.putImageData(im,0,0);
  const tex=new T.CanvasTexture(texCanvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
  const bump=tex.clone();bump.colorSpace=T.NoColorSpace;bump.needsUpdate=true;
- const mat=(color,roughness=.43,metalness=.85)=>new T.MeshStandardMaterial({color,roughness,metalness,map:tex,bumpMap:bump,bumpScale:.85,roughnessMap:bump,envMapIntensity:1.32});
- const brass=mat(lightTheme?0xc29b5e:0xb18a50,.44,.68),bronze=mat(lightTheme?0xb77e55:0xa16c45,.46,.64),iron=mat(lightTheme?0x706b63:0x625b51,.57,.55),steel=mat(lightTheme?0x999b95:0x80837d,.39,.74),copper=mat(lightTheme?0xc68a61:0xb77b51,.42,.67),dark=mat(0x34302a,.76,.38),wall=mat(lightTheme?0x786a5b:0x64584b,.72,.38),bolt=mat(0x968270,.42,.65),black=mat(0x211b16,.85,.25);
+ const mat=(color,roughness=.43,metalness=.85)=>new T.MeshStandardMaterial({color,roughness,metalness,map:tex,bumpMap:bump,bumpScale:.09,envMapIntensity:1.08});
+ const brass=mat(lightTheme?0xa28d68:0x96815f,.36,.79),bronze=mat(lightTheme?0x996c52:0x8e6048,.43,.76),iron=mat(lightTheme?0x686964:0x5e5f5a,.44,.73),steel=mat(lightTheme?0x818681:0x747872,.32,.86),copper=mat(lightTheme?0xa96f50:0x9e6245,.35,.82),dark=mat(0x34302a,.76,.38),wall=mat(lightTheme?0x71685e:0x665d54,.67,.48),bolt=mat(0x81766a,.36,.78),black=mat(0x211b16,.85,.25);
+ // Pipe-specific surface: smooth drawn copper, soft reflection and nearly
+ // imperceptible oxidation. Keep the wall's aged finish off pipe surfaces.
+ const pipeCopper=copper.clone(),pipeIron=iron.clone(),pipeSteel=steel.clone();
+ for(const m of [pipeCopper,pipeIron,pipeSteel]){m.bumpMap=null;m.bumpScale=0;m.roughness=.42;m.envMapIntensity=.92;}
+ pipeCopper.color.set(lightTheme?0x955b40:0x8c4e34);pipeIron.color.set(0x575954);pipeSteel.color.set(0x686c69);
  const colors=[copper,bronze,iron,steel],gcache=new Map(),chunks=new Map(),moving=[],lights=[];const activeLights=Array.from({length:3},()=>{const light=new T.PointLight(0xffad5b,0,560,2);scene.add(light);return light;});
  const cylGeo=new T.CylinderGeometry(1,1,1,20),sphereGeo=new T.SphereGeometry(1,16,10);
  function cylinder(parent,x,y,z,r,depth,material){const m=new T.Mesh(cylGeo,material);m.rotation.x=PI/2;m.scale.set(r,depth,r);m.position.set(x,y,z);parent.add(m);return m;}
@@ -46,8 +51,23 @@ export function createClockwork(options={}){
  }
  function axle(parent,x,y,z,len,r){cylinder(parent,x,y,z-len/2,r,len,dark);cylinder(parent,x,y,z-6,r*1.6,9,iron);}
  function train(parent,x,y,z,ns,module,ang,phase,speed,matIndex){let px=x,py=y,oldN=ns[0],ph=phase,sp=speed;for(let k=0;k<ns.length;k++){const n=ns[k];if(k){const a=ang+(k-1)*(k%2?0:.95);const dist=module*(oldN+n)/2;px+=Math.cos(a)*dist;py+=Math.sin(a)*dist;ph=a+PI+(oldN/n)*a-PI/n-(oldN/n)*ph;sp=-sp*oldN/n;}axle(parent,px,py,z,100+20*k,module*1.2);gear(parent,px,py,z,n,module,Math.max(7,module*2),colors[(matIndex+k)%4],k%3,ph,sp);oldN=n;}}
- function tube(parent,points,r,material){const v=points.map(p=>new T.Vector3(...p));const path=new T.CurvePath();for(let i=0;i<v.length-1;i++){const start=i===0?v[i]:v[i].clone().lerp(v[i-1],.12),end=i===v.length-2?v[i+1]:v[i+1].clone().lerp(v[i+2],.12);if(i>0){const prev=v[i].clone().lerp(v[i-1],.12);path.add(new T.QuadraticBezierCurve3(prev,v[i],v[i].clone().lerp(v[i+1],.12)));}const actualStart=i===0?start:v[i].clone().lerp(v[i+1],.12),actualEnd=i===v.length-2?v[i+1]:v[i+1].clone().lerp(v[i],.12);path.add(new T.LineCurve3(actualStart,actualEnd));}
-  const m=new T.Mesh(new T.TubeGeometry(path,Math.max(24,v.length*9),r,12,false),material);parent.add(m);
+ function tube(parent,points,r,material){
+  const v=points.map(p=>new T.Vector3(...p)),path=new T.CurvePath();let start=v[0];
+  // Round each bend at a consistent physical radius, preserving straight
+  // tangents and avoiding sharp, low-poly elbows.
+  for(let i=1;i<v.length-1;i++){
+   const p=v[i],prev=v[i-1],next=v[i+1],u=prev.clone().sub(p),w=next.clone().sub(p),lu=u.length(),lw=w.length();
+   if(lu<1e-6||lw<1e-6)continue;u.normalize();w.normalize();
+   const theta=Math.acos(T.MathUtils.clamp(u.dot(w),-1,1));
+   if(theta>PI-.001){path.add(new T.LineCurve3(start,p));start=p;continue;}
+   const trim=Math.min(lu*.36,lw*.36,2.8*r/Math.max(.15,Math.tan(theta/2)));
+   const A=p.clone().addScaledVector(u,trim),B=p.clone().addScaledVector(w,trim);
+   if(start.distanceTo(A)>1e-6)path.add(new T.LineCurve3(start,A));
+   const radius=trim*Math.tan(theta/2),arc=PI-theta,handle=4/3*Math.tan(arc/4)*radius;
+   path.add(new T.CubicBezierCurve3(A,A.clone().addScaledVector(u,-handle),B.clone().addScaledVector(w,-handle),B));start=B;
+  }
+  if(start.distanceTo(v.at(-1))>1e-6)path.add(new T.LineCurve3(start,v.at(-1)));
+  const finish=material===copper?pipeCopper:material===iron?pipeIron:material===steel?pipeSteel:material;const m=new T.Mesh(new T.TubeGeometry(path,Math.max(64,Math.ceil(path.getLength()/3)),r,32,false),finish);parent.add(m);
   // Thick unions and couplings at straight portions.
   for(let i=0;i<v.length-1;i++){if(v[i].distanceTo(v[i+1])<45)continue;const p=v[i].clone().lerp(v[i+1],.48),dir=v[i+1].clone().sub(v[i]).normalize();const collar=new T.Mesh(cylGeo,bronze);collar.scale.set(r*1.23,r*.85,r*1.23);collar.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir);collar.position.copy(p);parent.add(collar);for(const sign of [-1,1]){const ring=new T.Mesh(cylGeo,iron);ring.scale.set(r*1.35,r*.17,r*1.35);ring.quaternion.copy(collar.quaternion);ring.position.copy(p).addScaledVector(dir,sign*r*.42);parent.add(ring);}}}
  const faceCanvas=makeCanvas();faceCanvas.width=faceCanvas.height=512;const fc=faceCanvas.getContext('2d');fc.scale(4,4);const paper=fc.createRadialGradient(45,35,5,64,64,90);paper.addColorStop(0,'#e1d3ae');paper.addColorStop(1,'#9d8a65');fc.fillStyle=paper;fc.fillRect(0,0,128,128);fc.translate(64,64);for(let i=0;i<=50;i++){const a=.75*PI+i*1.5*PI/50,major=i%5===0;fc.strokeStyle='#352d20';fc.lineWidth=major?1.6:.55;fc.beginPath();fc.moveTo(Math.cos(a)*(major?43:49),Math.sin(a)*(major?43:49));fc.lineTo(Math.cos(a)*55,Math.sin(a)*55);fc.stroke();if(major){fc.font='7px Georgia';fc.textAlign='center';fc.textBaseline='middle';fc.fillStyle='#382c1e';fc.fillText(String(i/5),Math.cos(a)*35,Math.sin(a)*35);}}fc.font='6.5px Georgia';fc.textAlign='center';fc.fillStyle='#483a28';fc.fillText('PRESSURE',0,13);fc.fillText('bar',0,23);const faceTex=new T.CanvasTexture(faceCanvas);faceTex.colorSpace=T.SRGBColorSpace;faceTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());const faceMat=new T.MeshStandardMaterial({map:faceTex,roughness:.8});
@@ -98,8 +118,8 @@ export function createClockwork(options={}){
  const bakeScene=new T.Scene(),bakeCamera=new T.OrthographicCamera(-1,1,1,-1,.1,4000);
  const ba=new T.AmbientLight(0xd7c7b1,lightTheme?1.0:.80);
  const bh=new T.HemisphereLight(0xd0c3ae,0x6e4b35,lightTheme?.95:.75);
- const bk=new T.DirectionalLight(0xffca97,lightTheme?3.0:2.6);bk.position.set(-480,530,850);
- const bf=new T.DirectionalLight(0xc3c8c3,lightTheme?1.0:.82);bf.position.set(500,-250,600);
+ const bk=new T.DirectionalLight(0xf2c7a1,lightTheme?2.6:2.3);bk.position.set(-480,530,850);
+ const bf=new T.DirectionalLight(0xc3c8c3,lightTheme?.95:.76);bf.position.set(500,-250,600);
  bakeScene.add(ba,bh,bk,bf);
  // Original procedural reflection environment: narrow bright workshop light strips
  // and dark surroundings produce true metallic specular response, not matte paper.
@@ -153,6 +173,17 @@ export function createClockwork(options={}){
   }
   return {gears:G,steam,lamps,chains,linkages,random:R};
  }
+ // Apply atmospheric depth once at bake time, not with layer opacity or
+ // expensive live CSS filters. Preserve alpha exactly: solid metal remains
+ // solid; only holes and the anti-aliased silhouette are transparent.
+ function gradeDepth(source,layer){
+  const cv=makeCanvas();cv.width=source.width;cv.height=source.height;const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0);
+  const im=ctx.getImageData(0,0,cv.width,cv.height),d=im.data;
+  const [exposure,sat]=layer<0?[.31,.43]:layer===0?[.32,.40]:layer===1?[.57,.65]:[.86,.83];
+  const e=exposure*(lightTheme?1.13:1);
+  for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const y=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];for(let k=0;k<3;k++)d[i+k]=Math.min(255,e*(y+(d[i+k]-y)*sat));}
+  ctx.putImageData(im,0,0);return cv;
+ }
  function artworkBlob(cv,quality){return typeof cv.convertToBlob==='function'?cv.convertToBlob({type:'image/webp',quality}):new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed')),'image/webp',quality));}
  async function bakeTile(w,index,layer,dpr){
   const layout=tileLayout(w,index,layer),R=layout.random,group=new T.Group(),W=w*.55,S=BAKE_SPAN;
@@ -184,7 +215,7 @@ export function createClockwork(options={}){
    for(let i=0;i<count;i++){
     const x=(-.86+i*1.72/(count-1))*W+(layer-1)*27,r=[7,11,15][layer]+(i%2)*2,z=0;
     const dy=110+R()*180,y1=-dy,y2=y1-225-R()*85,dx=(i%2?-1:1)*(65+R()*90),p={x,z,r,branchX:x+dx,branchY:y1,points:[[x,0,z],[x,y1,z],[x+dx,y1,z],[x+dx,y2,z],[x,y2,z],[x,-S,z]]};
-    tube(group,p.points,r,layer===0?iron:i%3===1?steel:copper);seam(group,x,0,z,r);
+    tube(group,p.points,r,layer===0?(i%2?iron:copper):i%4===3?steel:copper);seam(group,x,0,z,r);
     if(layer>0&&i%2===0){pressureTap(group,p,layer===2?24:19,R()*TAU);}
     if(layer===2&&i%2===0){
      const py=y1-125,xx=p.branchX+(p.branchX>0?-1:1)*46;relief(group,p,R());layout.steam.push({x:xx+w/2,y:-py-68,phase:R()*8});
@@ -194,10 +225,10 @@ export function createClockwork(options={}){
    for(const item of moving){if(item.parent!==group)continue;if(item.vapor){item.group.visible=false;}else if(item.osc)item.group.rotation.z=item.phase*.25;}
   }
   // Leave all animated gear surfaces out of the tile. They are shared sprites.
-  const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(cv,.94);
+  const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer),.96);
   disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer<0?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,linkages:layout.linkages};
  }
- async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(canvas,.96),side,pitch};}
+ async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2),.97),side,pitch};}
 
  return {render,canvas:renderer.domElement,bakeTile,bakeSprite};
 }

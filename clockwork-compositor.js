@@ -2,7 +2,7 @@
    during scrolling. All apertures use the same document-space tile registry. */
 const SPAN=900,TAU=Math.PI*2;
 const PLANES=[{layer:-1,speed:.42},{layer:0,speed:.49},{layer:1,speed:.69},{layer:2,speed:.89}];
-const WORLD_URL=new URL('./clockwork-interior.js?v=8',import.meta.url).href;
+const WORLD_URL=new URL('./clockwork-interior.js?v=9',import.meta.url).href;
 const spriteKey=g=>'g:'+g.n+':'+g.material+':'+g.style;
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};

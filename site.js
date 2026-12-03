@@ -186,6 +186,7 @@ body{font-size:15px;line-height:1.57}
   css.textContent+="/* The distant vault moves much more slowly than the foreground.\n   Darkness is baked into the metal itself; no see-through gears. */\n.clockwork-window .clockwork-plane-0{z-index:0}\n.clockwork-window .clockwork-plane-vault{z-index:1}\n.clockwork-window .clockwork-plane-1{z-index:2}\n.clockwork-window .clockwork-plane-2{z-index:3}\n.clockwork-window .clockwork-plane-3{z-index:4}\n.clockwork-window .clockwork-plane-vault .clockwork-gear-anchor-large{opacity:1!important}\n.mechanical-aperture::after{box-shadow:inset 0 0 5px 3px #080706,inset 0 0 18px 5px #070605c4,inset 0 0 42px 2px #0a080566,inset 0 0 86px #08060544}\n:root[data-theme=\"light\"] .mechanical-aperture::after{box-shadow:inset 0 0 5px 3px #211a13e6,inset 0 0 18px 6px #17110cc4,inset 0 0 42px 2px #1b130e66,inset 0 0 86px #120e0944}\n";
   css.textContent+="\n/* Shared document-space cutaway: one animated world behind all openings. */\n.clockwork-shared-world{position:absolute;inset:0 auto auto 0;z-index:88;overflow:hidden;isolation:isolate;pointer-events:none;contain:layout paint}\nbody:has(>.clockwork-shared-world) .mechanical-aperture{background:transparent!important}\n.clockwork-tile-idle :is(.clockwork-chain-motion,.clockwork-steam,.clockwork-lamp-halo){animation-play-state:paused!important}\n/* A machined aperture lip and asymmetric shadow suggest a deep recess,\n   without painting the expensive shadow every animation frame. */\n.mechanical-aperture::before{content:\"\";position:absolute;inset:0;z-index:8;pointer-events:none;border-radius:inherit;background:linear-gradient(180deg,#050403b0,transparent 19px),linear-gradient(90deg,#08060495,transparent 16px),linear-gradient(270deg,#1e160d45,transparent 12px),linear-gradient(0deg,#9c765421,transparent 4px)}\n.mechanical-aperture::after{box-shadow:inset 0 0 4px 2px #080705,inset 3px 7px 22px 4px #050403b0,inset 0 0 55px #08060548}\n:root[data-theme=\"light\"] .mechanical-aperture::after{box-shadow:inset 0 0 4px 2px #18110ce6,inset 3px 7px 22px 4px #0e0906aa,inset 0 0 55px #100b0748}\n";
   css.textContent+=".mesh-screw-debris{width:36px;height:36px;margin:-18px 0 0 -18px;filter:none}";
+  css.textContent+="\n/* Occasional brief showers; particles are dormant for most of each cycle. */\n.clockwork-spark-source{position:absolute;z-index:6;width:0;height:0;pointer-events:none}\n.clockwork-spark{display:block;position:absolute;top:0;left:0;width:1.5px;height:6px;border-radius:50%;background:linear-gradient(180deg,#b25d23,#f4b160 55%,#ffe2ad);opacity:0;transform-origin:center;animation:clockwork-spark-rain var(--spark-period,22s) linear infinite}\n@keyframes clockwork-spark-rain{0%,.5%{opacity:0;transform:translate3d(0,0,0) scale(.5)}.8%{opacity:.95;transform:translate3d(2px,4px,0) rotate(var(--spark-angle))}.9%{opacity:.82}2.4%{opacity:.65;transform:translate3d(calc(var(--spark-x)*.62),calc(var(--spark-y)*.42),0) rotate(var(--spark-angle))}4.4%{opacity:0;transform:translate3d(var(--spark-x),var(--spark-y),0) rotate(var(--spark-angle)) scale(.4)}100%{opacity:0;transform:translate3d(var(--spark-x),var(--spark-y),0) scale(.4)}}\n.clockwork-tile-idle .clockwork-spark{animation-play-state:paused!important}\n.clockwork-reduced .clockwork-spark{animation:none!important;opacity:0}\n.mesh-screw-debris{width:31px;height:31px;margin:-15.5px 0 0 -15.5px}\n";
   document.head.append(css);
   const reduced=()=>document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
   const top=document.createElement('button');top.type='button';top.className='portfolio-top';top.setAttribute('aria-label','Back to top');top.setAttribute('aria-hidden','true');top.tabIndex=-1;top.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V6m-6 6 6-6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';document.body.append(top);
@@ -205,7 +206,7 @@ body{font-size:15px;line-height:1.57}
   function makeScene(){
    if(!restoreButton){restoreButton=document.createElement('button');restoreButton.type='button';restoreButton.className='mechanical-restore';restoreButton.textContent='Reassemble panels ↻';restoreButton.hidden=true;document.body.append(restoreButton);restoreButton.addEventListener('click',restore);}
    if(!chamber&&!chamberLoading&&!chamberFailed){
-    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=9',script?script.src:location.href);
+    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=10',script?script.src:location.href);
     import(url.href).then(m=>{chamber=m.createClockworkCompositor();requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork compositor unavailable',e);}).finally(()=>{chamberLoading=false;});
    }
   }
@@ -244,19 +245,19 @@ body{font-size:15px;line-height:1.57}
    const faces=[],N=36,TAU=2*Math.PI,ring=(y,r,n=N)=>Array.from({length:n},(_,i)=>[r*Math.cos(i*TAU/n),y,r*Math.sin(i*TAU/n)]);
    const face=(v,material=0,smooth=false)=>faces.push({v,material,smooth});
    function join(a,b,mat=0,smooth=false){for(let i=0;i<a.length;i++){const j=(i+1)%a.length;face([a[i],a[j],b[j],b[i]],mat,smooth);}}
-   const rings=[ring(-9,4.4),ring(-8.7,4.95),ring(-8.0,5.15),ring(-7.2,5.05),ring(-6.6,4.6),ring(-4.6,2.35),ring(7,2.05),ring(9,.45),ring(10,.03)];
+   const rings=[ring(-7,3.8),ring(-6.8,4.65),ring(-6.3,5.05),ring(-4.3,5.05),ring(-3.8,4.65),ring(-3.6,2.3),ring(-2.9,2.3),ring(6.7,2.3),ring(7.2,2.05),ring(7.2,.02)];
    for(let i=0;i<rings.length-1;i++)join(rings[i],rings[i+1],0,true);
    // Cross-shaped recessed drive, including bevel walls and recessed floor.
    const cross=[[-.95,-3.25],[.95,-3.25],[.95,-.95],[3.25,-.95],[3.25,.95],[.95,.95],[.95,3.25],[-.95,3.25],[-.95,.95],[-3.25,.95],[-3.25,-.95],[-.95,-.95]];
    const angles=[...Array.from({length:40},(_,i)=>i*TAU/40),...cross.map(p=>(Math.atan2(p[1],p[0])+TAU)%TAU)].sort((a,b)=>a-b);
    function crossRadius(a){const dx=Math.cos(a),dz=Math.sin(a);let best=Infinity;for(let i=0;i<cross.length;i++){const p=cross[i],q=cross[(i+1)%cross.length],ex=q[0]-p[0],ez=q[1]-p[1],den=dx*ez-dz*ex;if(Math.abs(den)<1e-9)continue;const t=(p[0]*ez-p[1]*ex)/den,u=(p[0]*dz-p[1]*dx)/den;if(t>0&&u>=-1e-7&&u<=1+1e-7)best=Math.min(best,t);}return best;}
-   const outer=angles.map(a=>[4.4*Math.cos(a),-9,4.4*Math.sin(a)]),inner=angles.map(a=>{const r=crossRadius(a);return [r*Math.cos(a),-9,r*Math.sin(a)];}),floor=inner.map(p=>[p[0]*.82,-7.7,p[2]*.82]);
+   const outer=angles.map(a=>[3.8*Math.cos(a),-7,3.8*Math.sin(a)]),inner=angles.map(a=>{const r=crossRadius(a);return [r*Math.cos(a),-7,r*Math.sin(a)];}),floor=inner.map(p=>[p[0]*.82,-5.8,p[2]*.82]);
    // Winding for the head is opposite to the shank's underside.
-   join(inner,outer,0);join(floor,inner,1);for(let i=0;i<floor.length;i++)face([[0,-7.7,0],floor[(i+1)%floor.length],floor[i]],2);
+   join(inner,outer,0);join(floor,inner,1);for(let i=0;i<floor.length;i++)face([[0,-5.8,0],floor[(i+1)%floor.length],floor[i]],2);
    // Continuous triangular helical thread, not painted stripes.
-   const turns=6.4,steps=240;
+   const turns=7.0,steps=224;
    for(let i=0;i<steps;i++){
-    const section=k=>{const t=k/steps,y=-4.1+t*12.3,a=t*turns*TAU,rr=2.05+.72*Math.min(1,(1-t)*7);return [[2.05*Math.cos(a),y-.53,2.05*Math.sin(a)],[rr*Math.cos(a),y,rr*Math.sin(a)],[2.05*Math.cos(a),y+.53,2.05*Math.sin(a)]];};
+    const section=k=>{const t=k/steps,y=-2.55+t*9.1,a=t*turns*TAU,rr=2.3+.48*Math.min(1,t*14,(1-t)*14);return [[2.3*Math.cos(a),y-.38,2.3*Math.sin(a)],[rr*Math.cos(a),y,rr*Math.sin(a)],[2.3*Math.cos(a),y+.38,2.3*Math.sin(a)]];};
     const p=section(i),q=section(i+1);face([p[0],q[0],q[1],p[1]],0);face([p[1],q[1],q[2],p[2]],0);
    }
    return faces;
@@ -271,7 +272,7 @@ body{font-size:15px;line-height:1.57}
     const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true,powerPreference:'low-power'});
     if(!gl)return null;
     const vertex='attribute vec3 p;attribute vec3 n;attribute float m;uniform mat3 rot;varying vec3 N;varying vec3 P;varying float M;void main(){P=rot*p;N=rot*n;M=m;gl_Position=vec4(P.x*.077,-P.y*.077,-P.z/40.0,1.0-P.z/70.0);}';
-    const fragment='precision mediump float;varying vec3 N;varying vec3 P;varying float M;void main(){vec3 n=normalize(N),v=normalize(vec3(0.0,0.0,70.0)-P);if(dot(n,v)<0.0)n=-n;vec3 r=reflect(-v,n);float key=max(0.0,dot(n,normalize(vec3(-.55,-.65,.7))));float stripe=(r.x+.48)*4.7;float strip=exp(-stripe*stripe)*smoothstep(-.35,.35,r.z);float rim=pow(max(0.0,dot(r,normalize(vec3(.85,.2,.5)))),12.0);float pin=pow(max(0.0,dot(r,normalize(vec3(-.6,-.55,.7)))),44.0);float base=M>1.5?.10:M>.5?.18:.24;float light=base+.18*key+.43*strip+.20*rim+.55*pin;gl_FragColor=vec4(vec3(light*.94,light*.99,light*1.03),1.0);}';
+    const fragment='precision mediump float;varying vec3 N;varying vec3 P;varying float M;void main(){vec3 n=normalize(N),v=normalize(vec3(0.0,0.0,70.0)-P);if(dot(n,v)<0.0)n=-n;vec3 r=reflect(-v,n);float key=max(0.0,dot(n,normalize(vec3(-.55,-.65,.7))));float stripe=(r.x+.48)*4.7;float strip=exp(-stripe*stripe)*smoothstep(-.35,.35,r.z);float rim=pow(max(0.0,dot(r,normalize(vec3(.85,.2,.5)))),12.0);float pin=pow(max(0.0,dot(r,normalize(vec3(-.6,-.55,.7)))),44.0);float base=M>1.5?.10:M>.5?.18:.24;float light=base+.31*key+.24*strip+.10*rim+.19*pin;gl_FragColor=vec4(vec3(light*.94,light*.99,light*1.03),1.0);}';
     function shader(type,src){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
     const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
     const data=[];

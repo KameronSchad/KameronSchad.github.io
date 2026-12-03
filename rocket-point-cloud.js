@@ -42,22 +42,35 @@ function render(){if(!ready||!visible)return;const rect=stage.getBoundingClientR
 function preload(i){load(i).catch(()=>{});}
 async function choose(i){if(i===target&&(!ready||loading||current!==target))return;const v=++version;target=i;loading=true;status.textContent='Loading '+cap(names[i])+' mesh…';try{const cloud=await getNose(i);if(v!==version)return;if(!ready)return;if(current===i&&transition===0){loading=false;status.textContent='';return;}from=transition>0&&transition<.5?from:to;to=cloud;upload(from,to);transition=0;started=performance.now();loading=false;show(current,i);status.textContent='';if(reduced()){transition=1;finish();render();}preload((i+1)%names.length);request();}catch{if(v===version){loading=false;target=current;status.textContent='Selected mesh unavailable; showing current profile.';hold=performance.now();}}}
 function finish(){current=target;transition=0;from=to;upload(to,to);started=0;hold=performance.now();show(current);}
-function tick(now){frame=0;if(!visible||document.hidden||!ready)return;if(last&&now-last<40&&!drag){request();return;}const dt=Math.min(80,now-(last||now));last=now;const wasMoving=!!started;if(started&&!reduced()&&!drag)angle+=dt*.00008;if(started&&!loading){const t=Math.min(1,(now-started)/2400);transition=t;if(t===1)finish();}if(auto&&!loading&&!started&&now-hold>2500)choose((current+1)%names.length);if(wasMoving||started||drag)render();if(auto||started||drag||loading)request();}
+// A slow, bounded camera sweep, independent of the profile autoplay.
+const CAMERA_IDLE=4500,TAU=Math.PI*2;
+let lastManual=-Infinity,cameraPhase=0,cameraResuming=false;
+const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function manualCamera(){lastManual=performance.now();cameraResuming=false;request();}
+function sweepCamera(now,dt){
+ if(reduced()||drag||now-lastManual<CAMERA_IDLE)return false;
+ if(!cameraResuming){angle=.24+wrapAngle(angle-.24);cameraResuming=true;}
+ cameraPhase=(cameraPhase+dt*TAU/16000)%(TAU*2);
+ const yaw=.24+.40*Math.sin(cameraPhase),tilt=-.18+.095*Math.sin(cameraPhase*.5);
+ const blend=1-Math.exp(-dt/950);
+ angle+=wrapAngle(yaw-angle)*blend;pitch+=(tilt-pitch)*blend;return true;
+}
+function tick(now){frame=0;if(!visible||document.hidden||!ready)return;if(last&&now-last<32&&!drag){request();return;}const dt=Math.min(80,now-(last||now));last=now;const wasMoving=!!started,pan=sweepCamera(now,dt);if(started&&!loading){const t=Math.min(1,(now-started)/2400);transition=t;if(t===1)finish();}if(auto&&!loading&&!started&&now-hold>2500)choose((current+1)%names.length);if(wasMoving||started||drag||pan)render();if(auto||started||drag||loading||!reduced())request();}
 function request(){if(!frame&&visible&&!document.hidden)frame=requestAnimationFrame(tick);}
 function fallbackShow(i){current=target=i;fallback.src='../assets/rocket-static-'+names[i]+'.webp';show(i);status.textContent='3D renderer unavailable · original CAD preview';}
 let fallbackTimer=0,failed=false;function fallbackRun(){clearInterval(fallbackTimer);if(failed&&auto&&!reduced()&&visible)fallbackTimer=setInterval(()=>fallbackShow((current+1)%names.length),2500);}
 buttons.forEach((b,i)=>b.addEventListener('click',()=>{auto=false;toggle.textContent='Play autoplay';toggle.setAttribute('aria-pressed','false');if(ready){choose(i);request();}else{fallbackShow(i);fallbackRun();}}));
 toggle.addEventListener('click',()=>{auto=!auto;toggle.textContent=auto?'Pause autoplay':'Play autoplay';toggle.setAttribute('aria-pressed',String(auto));hold=performance.now();if(ready)request();else fallbackRun();});
-reset.addEventListener('click',()=>{angle=.24;pitch=-.18;render();});
-canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';request();});
-canvas.addEventListener('pointermove',e=>{if(!drag)return;angle+=(e.clientX-drag.x)*.008;pitch=Math.max(-1.35,Math.min(1.35,pitch+(e.clientY-drag.y)*.007));drag={x:e.clientX,y:e.clientY};render();});
-for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{drag=null;canvas.style.cursor='grab';});
-canvas.addEventListener('keydown',e=>{const d={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key];if(!d)return;e.preventDefault();angle+=d[0];pitch=Math.max(-1.35,Math.min(1.35,pitch+d[1]));render();});
+reset.addEventListener('click',()=>{manualCamera();angle=.24;pitch=-.18;render();});
+canvas.addEventListener('pointerdown',e=>{manualCamera();drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';request();});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;manualCamera();angle+=(e.clientX-drag.x)*.008;pitch=Math.max(-1.35,Math.min(1.35,pitch+(e.clientY-drag.y)*.007));drag={x:e.clientX,y:e.clientY};render();});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{drag=null;manualCamera();canvas.style.cursor='grab';});
+canvas.addEventListener('keydown',e=>{const d={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key];if(!d)return;e.preventDefault();manualCamera();angle+=d[0];pitch=Math.max(-1.35,Math.min(1.35,pitch+d[1]));render();});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;failed=true;canvas.hidden=true;fallback.hidden=false;fallbackShow(current);fallbackRun();});
-if('IntersectionObserver'in window)new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){hold=performance.now();request();if(!ready)fallbackRun();}else{cancelAnimationFrame(frame);frame=0;clearInterval(fallbackTimer);}}, {rootMargin:'100px'}).observe(root);
+if('IntersectionObserver'in window)new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){last=0;hold=performance.now();request();if(!ready)fallbackRun();}else{cancelAnimationFrame(frame);frame=0;clearInterval(fallbackTimer);}}, {rootMargin:'100px'}).observe(root);
 new ResizeObserver(()=>{if(ready)render();}).observe(stage);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0;clearInterval(fallbackTimer);}else if(ready){hold=performance.now();request();}else fallbackRun();});
-const motion=matchMedia('(prefers-reduced-motion: reduce)');motion.addEventListener('change',()=>{if(reduced()){auto=false;show(current,target);if(ready&&started){transition=1;finish();render();}else fallbackRun();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0;clearInterval(fallbackTimer);}else if(ready){last=0;hold=performance.now();request();}else fallbackRun();});
+const motion=matchMedia('(prefers-reduced-motion: reduce)');motion.addEventListener('change',()=>{if(reduced()){auto=false;show(current,target);if(ready&&started){transition=1;finish();render();}else fallbackRun();}else request();});
 show(current);if(!gl){failed=true;fallbackShow(current);fallbackRun();return;}
 (async()=>{try{initGL();const initial=current,model=await load(initial);const selected=current;from=to=selected===initial?sample(model,COUNT):await getNose(selected);clouds.set(selected,Promise.resolve(to));upload(to,to);ready=true;canvas.hidden=false;fallback.hidden=true;status.textContent='';hold=performance.now();show(current);render();preload((current+1)%names.length);request();}catch(e){console.warn('Rocket point cloud:',e);failed=true;fallbackShow(current);fallbackRun();}})();
 })();

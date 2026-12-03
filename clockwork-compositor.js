@@ -2,7 +2,7 @@
    during scrolling. All apertures use the same document-space tile registry. */
 const SPAN=900,TAU=Math.PI*2;
 const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.20},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
-const WORLD_URL=new URL('./clockwork-interior.js?v=18',import.meta.url).href;
+const WORLD_URL=new URL('./clockwork-interior.js?v=19',import.meta.url).href;
 const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style+':'+(g.large?'large':'normal');
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
@@ -79,7 +79,7 @@ export function createClockworkCompositor(){
   const el=make('img','clockwork-gear'+(g.large?' clockwork-gear-large':''));el.alt='';el.decoding='async';el.draggable=false;el.style.left=px(g.x);el.style.top=px(g.y);
   const wrap=make('div','clockwork-gear-anchor');wrap.style.left=px(g.x);wrap.style.top=px(g.y);if(g.large)wrap.classList.add('clockwork-gear-anchor-large');
   el.style.left='0';el.style.top='0';wrap.append(el);tile.node.append(wrap);
-  tile.waiting++;const free=acquire(spriteKey(g,tile.layer),{type:'sprite',spec:{n:g.n,material:g.material,style:g.style,layer:tile.layer,large:!!g.large}},priority+.1,data=>{
+  tile.waiting++;const free=acquire(spriteKey(g,tile.layer),{type:'sprite',spec:{n:g.n,material:g.material,style:g.style,layer:tile.layer,large:!!g.large}},priority+.5,data=>{
    if(!tile.alive)return;tile.waiting=Math.max(0,tile.waiting-1);const size=data.side*g.scale;wrap.style.width=px(size);wrap.style.height=px(size);wrap.style.marginLeft=px(-size/2);wrap.style.marginTop=px(-size/2);el.src=data.url;decodeAsset(el,tile);
    if(!tile.animations.some(a=>a.el===el)){const animation=rotateGear(el,g);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:g,animation});schedule();}
   });
@@ -90,7 +90,7 @@ export function createClockworkCompositor(){
  function addFan(tile,f,priority){
   const wrap=make('div','clockwork-fan-anchor'),el=make('img','clockwork-fan-rotor');el.alt='';el.decoding='async';el.draggable=false;
   wrap.style.left=px(f.x);wrap.style.top=px(f.y);wrap.append(el);tile.node.append(wrap);
-  tile.waiting++;const free=acquire('fan:axial:deep',{type:'sprite',spec:{kind:'fan',layer:-2}},priority+.12,data=>{
+  tile.waiting++;const free=acquire('fan:axial:deep',{type:'sprite',spec:{kind:'fan',layer:-2}},priority+.5,data=>{
    if(!tile.alive)return;tile.waiting=Math.max(0,tile.waiting-1);
    const size=data.side*f.radius*.735/data.pitch;
    Object.assign(wrap.style,{width:px(size),height:px(size),marginLeft:px(-size/2),marginTop:px(-size/2)});
@@ -132,7 +132,11 @@ export function createClockworkCompositor(){
  }
  function decodeAsset(img,tile){tile.decoding++;const finish=()=>{tile.decoding=Math.max(0,tile.decoding-1);};if(img.decode)img.decode().then(finish,finish);else if(img.complete)finish();else{img.addEventListener('load',finish,{once:true});img.addEventListener('error',finish,{once:true});}}
  function mountTile(plane,index,priority){
-  if(plane.tiles.has(index))return;
+  if(plane.tiles.has(index)){
+   const queued=pending.get(tileKey(plane.layer,index));
+   if(queued)queued.priority=priority;
+   return;
+  }
   const node=make('div','clockwork-tile'),tile={node,layer:plane.layer,alive:true,loaded:false,waiting:0,decoding:0,releases:[],animations:[],extraAnimations:[]};node.style.top=px(index*SPAN);node.style.height=px(SPAN);node.style.width=px(width);plane.el.append(node);plane.tiles.set(index,tile);
   const free=acquire(tileKey(plane.layer,index),{type:'tile',w:width,layer:plane.layer,index},priority,data=>{
    if(!tile.alive)return;
@@ -200,7 +204,15 @@ export function createClockworkCompositor(){
    for(const item of nearby){
     const top=Math.max(item.top,sy-h*.45),bottom=Math.min(item.top+item.height,sy+h*1.45);
     const lo=Math.floor((top-offset)/SPAN)-reach,hi=Math.floor((bottom-offset)/SPAN)+reach;
-    for(let i=lo;i<=hi;i++){const pri=Math.abs((i+.5)*SPAN-(sy+h*.5-offset))/SPAN+(p.layer===-1?0:p.layer===2?.25:p.layer===1?.5:p.layer===0?.75:1);wanted.set(i,Math.min(wanted.get(i)??Infinity,pri));}
+    for(let i=lo;i<=hi;i++){
+     const tileTop=i*SPAN+offset,tileBottom=tileTop+SPAN;
+     const visible=tileTop<Math.min(bottom,sy+h)&&tileBottom>Math.max(top,sy);
+     const distance=Math.abs(tileTop+SPAN*.5-(sy+h*.5))/SPAN;
+     // Finish both halves of a visible pipe run ahead of neighboring tiles
+     // or their decorative sprites.
+     const pri=visible?.06*Math.min(3,distance)+(p.layer===-1?0:.06):1+distance;
+     wanted.set(i,Math.min(wanted.get(i)??Infinity,pri));
+    }
    }
    for(const [i,pri] of [...wanted].sort((a,b)=>a[1]-b[1]))mountTile(p,i,pri);
    for(const i of [...p.tiles.keys()])if(!wanted.has(i))unmount(p,i);

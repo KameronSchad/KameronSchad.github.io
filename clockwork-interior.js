@@ -2,6 +2,49 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const PI=Math.PI,TAU=2*PI;
 function random(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+// All distances in the bake layout are in tile-space pixels.
+function distanceToSegment(x,y,ax,ay,bx,by){
+ const dx=bx-ax,dy=by-ay;
+ const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
+ return Math.hypot(x-ax-dx*t,y-ay-dy*t);
+}
+
+function segmentClearance(a,b){
+ const [x1,y1,x2,y2]=a,[u1,v1,u2,v2]=b;
+ const dx=x2-x1,dy=y2-y1,ux=u2-u1,uy=v2-v1,det=dx*uy-dy*ux;
+ if(det){
+  const t=((u1-x1)*uy-(v1-y1)*ux)/det,s=((u1-x1)*dy-(v1-y1)*dx)/det;
+  if(t>=0&&t<=1&&s>=0&&s<=1)return 0;
+ }
+ return Math.min(distanceToSegment(x1,y1,...b),distanceToSegment(x2,y2,...b),
+  distanceToSegment(u1,v1,...a),distanceToSegment(u2,v2,...a));
+}
+
+function spurOutline(n,module){
+ const pitch=n*module/2,root=pitch-1.25*module,tip=pitch+module;
+ const pressure=PI/9,base=pitch*Math.cos(pressure);
+ const involute=a=>Math.tan(a)-a;
+ // Standard 20° involute flanks with a little clearance at the pitch circle.
+ const pitchHalf=(PI/2-.06)/n+involute(pressure);
+ const start=Math.max(base,root);
+ const flank=Array.from({length:6},(_,i)=>{
+  const r=start+(tip-start)*i/5;
+  return [r,pitchHalf-involute(Math.acos(Math.min(1,base/r)))];
+ });
+ const points=[];
+ for(let i=0;i<n;i++){
+  const a=i*TAU/n;
+  const vertex=(r,t)=>points.push([r*Math.cos(a+t),r*Math.sin(a+t)]);
+  if(root<start)vertex(root,-flank[0][1]);
+  for(const [r,t] of flank)vertex(r,-t);
+  for(let j=flank.length-1;j>=0;j--)vertex(...flank[j]);
+  if(root<start)vertex(root,flank[0][1]);
+  const gap=(TAU/n-2*flank[0][1])/3;
+  for(let j=1;j<=2;j++)vertex(root,flank[0][1]+j*gap);
+ }
+ return points;
+}
+
 export function createClockwork(options={}){
  const {canvas=null,pixelRatio=1,worker=false,bake=false,lightTheme=false,worldSeed=53801}=options,makeCanvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
  const renderer=new T.WebGLRenderer({...(canvas?{canvas}:{}),alpha:bake,antialias:bake||!worker,powerPreference:'high-performance',preserveDrawingBuffer:false});
@@ -52,9 +95,9 @@ export function createClockwork(options={}){
  const cylGeo=new T.CylinderGeometry(1,1,1,20),sphereGeo=new T.SphereGeometry(1,16,10);
  function cylinder(parent,x,y,z,r,depth,material){const m=new T.Mesh(cylGeo,material);m.rotation.x=PI/2;m.scale.set(r,depth,r);m.position.set(x,y,z);parent.add(m);return m;}
  function box(parent,x,y,z,w,h,d,material){const m=new T.Mesh(new T.BoxGeometry(w,h,d),material);m.position.set(x,y,z);parent.add(m);return m;}
- function gearGeo(n,module,depth,style){const key=[n,module,depth,style].join(':');if(gcache.has(key))return gcache.get(key);const pitch=n*module/2,outer=pitch+module,root=pitch-1.16*module;const s=new T.Shape();
-  // Tooth flank widths approximate a standard external spur tooth; matched pitch circles mesh.
-  for(let i=0;i<n;i++){for(const [a,r] of [[-.50,root],[-.32,root],[-.22,outer],[.22,outer],[.32,root],[.50,root]]){const th=(i+a)*TAU/n,x=r*Math.cos(th),y=r*Math.sin(th);if(i===0&&a===-.50)s.moveTo(x,y);else s.lineTo(x,y);}}s.closePath();
+ function gearGeo(n,module,depth,style){const key=[n,module,depth,style].join(':');if(gcache.has(key))return gcache.get(key);const pitch=n*module/2,s=new T.Shape();
+  const [[x,y],...outline]=spurOutline(n,module);
+  s.moveTo(x,y);for(const [px,py] of outline)s.lineTo(px,py);s.closePath();
   const hole=(x,y,r)=>{const p=new T.Path();p.absarc(x,y,r,0,TAU,true);s.holes.push(p);};
   hole(0,0,Math.max(3,pitch*.105));
   // Keep the same spur teeth and pitch diameter. Only the load-bearing web changes.
@@ -71,7 +114,7 @@ export function createClockwork(options={}){
     s.holes.push(opening);
    }
   }else if(n>=24&&style!==2){const count=style===0?5:7,rr=pitch*.53,hr=pitch*(style===0?.235:.175);for(let i=0;i<count;i++)hole(rr*Math.cos(i*TAU/count),rr*Math.sin(i*TAU/count),hr);}
-  const geo=new T.ExtrudeGeometry(s,{depth,steps:1,bevelEnabled:true,bevelThickness:Math.min(2.0,module*.43),bevelSize:Math.min(1.6,module*.34),bevelSegments:2,curveSegments:16});geo.translate(0,0,-depth/2);
+  const geo=new T.ExtrudeGeometry(s,{depth,steps:1,bevelEnabled:true,bevelThickness:Math.min(2.0,module*.43),bevelSize:module*.16,bevelOffset:-module*.16,bevelSegments:2,curveSegments:16});geo.translate(0,0,-depth/2);
   const uv=geo.attributes.uv,pos=geo.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/(pitch*2)+.5,pos.getY(i)/(pitch*2)+.5);uv.needsUpdate=true;geo.computeVertexNormals();gcache.set(key,geo);return geo;}
  // Batch static geometry by material, preserving the individual moving assemblies.
  function batch(parent){const groups=new Map();for(const o of [...parent.children]){if(!o.isMesh||Array.isArray(o.material))continue;const key=o.material.uuid;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o);}
@@ -93,7 +136,7 @@ export function createClockwork(options={}){
  }
  function axle(parent,x,y,z,len,r){cylinder(parent,x,y,z-len/2,r,len,dark);cylinder(parent,x,y,z-6,r*1.6,9,iron);}
  function train(parent,x,y,z,ns,module,ang,phase,speed,matIndex){let px=x,py=y,oldN=ns[0],ph=phase,sp=speed;for(let k=0;k<ns.length;k++){const n=ns[k];if(k){const a=ang+(k-1)*(k%2?0:.95);const dist=module*(oldN+n)/2;px+=Math.cos(a)*dist;py+=Math.sin(a)*dist;ph=a+PI+(oldN/n)*a-PI/n-(oldN/n)*ph;sp=-sp*oldN/n;}axle(parent,px,py,z,100+20*k,module*1.2);gear(parent,px,py,z,n,module,Math.max(7,module*2),colors[(matIndex+k)%4],k%3,ph,sp);oldN=n;}}
- function tube(parent,points,r,material){
+ function tube(parent,points,r,material,unions=true){
   const v=points.map(p=>new T.Vector3(...p)),path=new T.CurvePath();let start=v[0];
   // Round each bend at a consistent physical radius, preserving straight
   // tangents and avoiding sharp, low-poly elbows.
@@ -110,6 +153,7 @@ export function createClockwork(options={}){
   }
   if(start.distanceTo(v.at(-1))>1e-6)path.add(new T.LineCurve3(start,v.at(-1)));
   const finish=material===copper?pipeCopper:material===iron?pipeIron:material===steel?pipeSteel:material;const m=new T.Mesh(new T.TubeGeometry(path,Math.max(64,Math.ceil(path.getLength()/3)),r,32,false),finish);parent.add(m);
+  if(!unions)return;
   // Thick unions and couplings at straight portions.
   for(let i=0;i<v.length-1;i++){if(v[i].distanceTo(v[i+1])<45)continue;const p=v[i].clone().lerp(v[i+1],.48),dir=v[i+1].clone().sub(v[i]).normalize();const collar=new T.Mesh(cylGeo,bronze);collar.scale.set(r*1.23,r*.85,r*1.23);collar.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir);collar.position.copy(p);parent.add(collar);for(const sign of [-1,1]){const ring=new T.Mesh(cylGeo,iron);ring.scale.set(r*1.35,r*.17,r*1.35);ring.quaternion.copy(collar.quaternion);ring.position.copy(p).addScaledVector(dir,sign*r*.42);parent.add(ring);}}}
  const faceCanvas=makeCanvas();faceCanvas.width=faceCanvas.height=512;const fc=faceCanvas.getContext('2d');fc.scale(4,4);const paper=fc.createRadialGradient(45,35,5,64,64,90);paper.addColorStop(0,'#e1d3ae');paper.addColorStop(1,'#9d8a65');fc.fillStyle=paper;fc.fillRect(0,0,128,128);fc.translate(64,64);for(let i=0;i<=50;i++){const a=.75*PI+i*1.5*PI/50,major=i%5===0;fc.strokeStyle='#352d20';fc.lineWidth=major?1.6:.55;fc.beginPath();fc.moveTo(Math.cos(a)*(major?43:49),Math.sin(a)*(major?43:49));fc.lineTo(Math.cos(a)*55,Math.sin(a)*55);fc.stroke();if(major){fc.font='7px Georgia';fc.textAlign='center';fc.textBaseline='middle';fc.fillStyle='#382c1e';fc.fillText(String(i/5),Math.cos(a)*35,Math.sin(a)*35);}}fc.font='6.5px Georgia';fc.textAlign='center';fc.fillStyle='#483a28';fc.fillText('PRESSURE',0,13);fc.fillText('bar',0,23);const faceTex=new T.CanvasTexture(faceCanvas);faceTex.colorSpace=T.SRGBColorSpace;faceTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());const faceMat=new T.MeshStandardMaterial({map:faceTex,roughness:.8});
@@ -127,7 +171,7 @@ export function createClockwork(options={}){
  function seam(parent,x,y,z,r){for(const [offset,width,rad,mat] of [[0,r*.95,r*1.25,bronze],[-r*.48,r*.20,r*1.38,iron],[r*.48,r*.20,r*1.38,iron]]){const m=new T.Mesh(cylGeo,mat);m.scale.set(rad,width,rad);m.position.set(x,y+offset,z);parent.add(m);}}
  function plumb(parent,layer,i,W,offset,level,material){const p=riserRoute(layer,i,W,offset,level);tube(parent,p.points,p.r,material);seam(parent,p.x,0,p.z,p.r);return p;}
  function pressureTap(parent,p,r,phase){const x=p.branchX,y=p.branchY-70,z=p.z;const stem=Math.max(4,p.r*.43);tube(parent,[[x,y,z],[x,y,z+40]],stem,bronze);cylinder(parent,x,y,z+13,stem*1.5,8,iron);gauge(parent,x,y,z+43,r,phase);}
- function relief(parent,p,seed){const x=p.branchX,y=p.branchY-125,z=p.z,r=Math.max(4,p.r*.36),side=x>0?-1:1;const xx=x+side*46;
+ function relief(parent,p,seed,outletX){const x=p.branchX,y=p.branchY-125,z=p.z,r=Math.max(4,p.r*.36),side=x>0?-1:1;const xx=outletX??(x+side*46);
   tube(parent,[[x,y,z],[xx,y,z],[xx,y+33,z+18],[xx,y+63,z+18]],r,bronze);
   const valve=new T.Mesh(cylGeo,iron);valve.position.set(xx,y+51,z+18);valve.scale.set(r*1.7,r*1.4,r*1.7);parent.add(valve);
   const nozzle=new T.Mesh(new T.CylinderGeometry(r*1.2,r*.8,7,16,1,true),bronze);nozzle.position.set(xx,y+63,z+18);parent.add(nozzle);vapor(parent,xx,y+68,z+18,seed);
@@ -215,7 +259,7 @@ export function createClockwork(options={}){
   const cv=bakeView(g,216,216,0,false,Math.max(2.1,dpr));disposeBaked(g);return {canvas:cv,side:216,pitch:r};
  }
  function tileLayout(w,index,layer){
-  const R=random((worldSeed^Math.imul(index+12345,971)^Math.imul(layer+7,13131))|0),G=[],steam=[],lamps=[],chains=[],sparks=[],fans=[],W=w/2;
+  const R=random((worldSeed^Math.imul(index+12345,971)^Math.imul(layer+7,13131))|0),G=[],steam=[],lamps=[],chains=[],sparks=[],fans=[];
   if(layer===-1){
    // Rare ventilation shafts in the furthest wall, independently seeded
    // so their presence never alters existing gear or pipe layouts.
@@ -234,46 +278,59 @@ export function createClockwork(options={}){
     const material=[0,0,1,0,2,0,1,3][(style+k*3)%8],form=layer===2&&k===0&&style%2===0?(n===56?3:n===42?4:0):k%3===2?2:k%2;G.push({x:px,y:py,n,material,style:form,scale:sc,phase:ph,speed:sp,large:false});oldN=n;
    }
   }
-  // Deep machinery has its own slow perspective plane. At most one giant
-  // reduction wheel per five-tile block; its center is often off-screen.
+  const footprint=g=>(g.n/2+1)*module*g.scale;
+  const disjoint=(g,h)=>Math.hypot(g.x-h.x,g.y-h.y)>footprint(g)+footprint(h)+9;
   if(layer===-2){
-   const block=Math.floor(index/5),B=random((worldSeed^Math.imul(block+719,19469)^0x4a19c3)|0);
-   const slot=Math.floor(B()*5),chance=B();
-   if(index===block*5+slot&&chance<.48){
-    const diameter=Math.max(1900,Math.min(2800,w*1.60)),n=144,sc=diameter/(n*module);
-    const side=B()<.5?-1:1,radius=diameter/2,visible=Math.min(350,w*(.16+B()*.08)),x=side<0?visible-radius:w+radius-visible,y=BAKE_SPAN*(.18+B()*.64),angle=(side<0?0:PI)+(B()-.5)*.4;
-    const start=G.length;addTrain(x,y,[n,24],angle,R()*TAU,TAU/600000,2,sc);
-    G[start].large=true;G[start+1].large=true;
+   // The giant can extend outside its tile. Reserve its wheels in adjacent
+   // tiles before filling the remaining space with smaller trains.
+   const reserved=[];
+   for(let owner=index-2;owner<=index+2;owner++){
+    const giant=deepGiant(w,owner,module);
+    if(!giant)continue;
+    const start=G.length;
+    addTrain(giant.x,giant.y, [144,24],giant.angle,giant.phase,TAU/600000,2,giant.scale);
+    const wheels=G.splice(start);
+    if(owner===index)G.push(...wheels.map(g=>({...g,large:true})));
+    reserved.push(...wheels.map(g=>({...g,y:g.y+(owner-index)*BAKE_SPAN})));
    }
-   // Sparse, small distant mechanisms leave negative space around the giant.
-   for(let i=0;i<Math.max(2,Math.min(4,Math.floor(w/380)));i++){
-    const x=(i+.3+R()*.4)*w/Math.max(2,Math.min(4,Math.floor(w/380))),y=160+R()*580;
-    addTrain(x,y,[42,18],R()*TAU,R()*TAU,.000037+R()*.00003,i,scale);
+   const count=Math.max(2,Math.min(4,Math.floor(w/380)));
+   for(let i=0;i<count;i++){
+    const start=G.length;
+    addTrain((i+.3+R()*.4)*w/count,160+R()*580,[42,18],R()*TAU,R()*TAU,.000037+R()*.00003,i,scale);
+    const trial=G.splice(start);
+    if(trial.every(g=>g.y-footprint(g)>6&&g.y+footprint(g)<BAKE_SPAN-6
+     &&G.every(h=>disjoint(g,h))&&reserved.every(h=>disjoint(g,h))))G.push(...trial);
    }
    return {gears:G,steam,lamps,chains,sparks,fans,random:R};
   }
   // Compose complete drive assemblies around staggered equipment bays.
   // Unrelated wheels on the same depth plane may not intersect. Meshing
   // wheels within a train share a module, pitch contact, phase and ratio.
-  const footprint=g=>g.n*module*g.scale/2+module*g.scale;
   // One open-chain drive spans the middle seam of each two-tile block.
   // Both tiles reserve its footprint. The first owns the moving assembly.
-  const crossDrive=layer===1&&w>360?seamDrive(w,Math.floor(index/2),module):null;
-  function clearsDrive(g){
-   if(!crossDrive)return true;
-   const {x,y,x2,y2,r1,r2}=crossDrive.chain,firstY=y-(index%2!==0?BAKE_SPAN:0),lastY=y2-(index%2!==0?BAKE_SPAN:0);
-   const spanX=x2-x,spanY=lastY-firstY;
-   const t=Math.max(0,Math.min(1,((g.x-x)*spanX+(g.y-firstY)*spanY)/(spanX*spanX+spanY*spanY)));
-   return Math.hypot(g.x-x-t*spanX,g.y-firstY-t*spanY)>footprint(g)+r1+(r2-r1)*t+12;
+  const plumbing=pipeLayout(w,index,layer),obstacles=plumbing.obstacles;
+  const crossDrive=layer===1&&w>=360?seamDrive(w,Math.floor(index/2),module):null;
+  const shift=index%2!==0?BAKE_SPAN:0;
+  const driveSegment=crossDrive&&[crossDrive.chain.x,crossDrive.chain.y-shift,crossDrive.chain.x2,crossDrive.chain.y2-shift];
+  const driveRadius=crossDrive&&Math.max(crossDrive.chain.r1,crossDrive.chain.r2)+12;
+  function fits(gs){
+   return gs.every(g=>{
+    const r=footprint(g);
+    return g.x>=-r*.15&&g.x<=w+r*.15&&g.y-r>=8&&g.y+r<=BAKE_SPAN-8
+     &&(!driveSegment||distanceToSegment(g.x,g.y,...driveSegment)>r+driveRadius)
+     &&obstacles.every(o=>distanceToSegment(g.x,g.y,...o.segment)>r+o.radius+8)
+     &&chains.every(c=>distanceToSegment(g.x,g.y,c.x,c.y,c.x2,c.y2)>r+Math.max(c.r1,c.r2)+10)
+     &&G.every(h=>disjoint(g,h));
+   })&&gs.every((g,i)=>gs.every((h,j)=>Math.abs(i-j)<=1||disjoint(g,h)));
   }
-  function fits(gs){return gs.every(g=>g.x>=-footprint(g)*.15&&g.x<=w+footprint(g)*.15&&g.y-footprint(g)>=8&&g.y+footprint(g)<=BAKE_SPAN-8&&clearsDrive(g)&&G.every(h=>Math.hypot(g.x-h.x,g.y-h.y)>footprint(g)+footprint(h)+9))&&gs.every((g,i)=>gs.every((h,j)=>Math.abs(i-j)<=1||Math.hypot(g.x-h.x,g.y-h.y)>footprint(g)+footprint(h)+5));}
   // Reserve a physically linked chain drive before filling the other bays.
   if(layer>0&&w>450&&R()<.87&&!crossDrive){
    for(let trial=0;trial<12;trial++){
     const sc=scale*(.58+R()*.16),n1=24,n2=42,r1=n1*module*sc/2,r2=n2*module*sc/2,angle=R()<.45?PI/2+(R()-.5)*.55:(R()-.5)*.60,dist=r1+r2+60+R()*70;
     const x=w*(.15+R()*.65),y=100+R()*590,x2=x+Math.cos(angle)*dist,y2=y+Math.sin(angle)*dist,speed=(R()<.5?-1:1)*(.00010+R()*.00008);
     const gs=[{x,y,n:n1,material:2,style:1,scale:sc,phase:R()*TAU,speed},{x:x2,y:y2,n:n2,material:1,style:0,scale:sc,phase:R()*TAU,speed:speed*n1/n2}];
-    if(!fits(gs))continue;G.push(...gs);chains.push({x,y,x2,y2,r1,r2,velocity:speed*r1});break;
+    if(!fits(gs)||obstacles.some(o=>segmentClearance([x,y,x2,y2],o.segment)<=Math.max(r1,r2)+o.radius+10))continue;
+    G.push(...gs);chains.push({x,y,x2,y2,r1,r2,velocity:speed*r1});break;
    }
   }
   const cols=Math.max(1,Math.min(5,Math.round(w/320))),rows=3,attempts=cols*rows*5;
@@ -294,13 +351,13 @@ export function createClockwork(options={}){
    }
   }
   if(crossDrive&&index%2===0){G.push(...crossDrive.gears);chains.push(crossDrive.chain);}
-  return {gears:G,steam,lamps,chains,sparks,fans,random:R};
+  return {gears:G,steam,lamps,chains,sparks,fans,random:R,plumbing};
  }
 
  function seamDrive(w,block,module){
   const R=random((worldSeed^Math.imul(block+2819,34537)^0x4d83cf)|0);
-  const x=w*(.24+R()*.52),x2=x+(R()-.5)*Math.min(105,w*.19);
-  const y=BAKE_SPAN-100-R()*62,y2=BAKE_SPAN+94+R()*62,scale=.70+R()*.18;
+  const x=w*(.46+R()*.08),x2=x+(R()-.5)*Math.min(60,w*.08);
+  const y=BAKE_SPAN-100-R()*62,y2=BAKE_SPAN+94+R()*62,scale=Math.min(.70+R()*.18,w/525);
   const n1=24,n2=42,r1=n1*module*scale/2,r2=n2*module*scale/2;
   const phase=R()*TAU,speed=(R()<.5?-1:1)*(.00016+R()*.00010);
   const gears=[
@@ -308,6 +365,76 @@ export function createClockwork(options={}){
    {x:x2,y:y2,n:n2,material:1,style:0,scale,phase,speed:speed*n1/n2,mounted:true}
   ];
   return {gears,chain:{x,y,x2,y2,r1,r2,velocity:speed*r1}};
+ }
+
+ function deepGiantCandidate(w,index,module){
+  const block=Math.floor(index/5),R=random((worldSeed^Math.imul(block+719,19469)^0x4a19c3)|0);
+  const slot=Math.floor(R()*5),chance=R();
+  if(index!==block*5+slot||chance>=.48)return null;
+  const diameter=Math.max(1900,Math.min(2800,w*1.60)),side=R()<.5?-1:1;
+  const visible=Math.min(350,w*(.16+R()*.08));
+  return {x:side<0?visible-diameter/2:w+diameter/2-visible,y:BAKE_SPAN*(.18+R()*.64),
+   angle:(side<0?0:PI)+(R()-.5)*.4,phase:R()*TAU,scale:diameter/(144*module)};
+ }
+
+ function deepGiant(w,index,module){
+  const candidate=deepGiantCandidate(w,index,module);
+  if(!candidate)return null;
+  // Leave at least three whole intervening tiles between giant rims.
+  for(let earlier=index-3;earlier<index;earlier++){
+   if(deepGiantCandidate(w,earlier,module))return null;
+  }
+  return candidate;
+ }
+
+ function pipeLayout(w,index,layer){
+  const pipes=[],obstacles=[];
+  const lane=random((worldSeed^Math.imul(layer+13,9137)^0x1fa571)|0);
+  const count=layer===1||w<680?2:2+Math.floor(lane()*3);
+  const reserve=(a,b,radius)=>obstacles.push({segment:[...a,...b],radius});
+  for(let i=0;i<count;i++){
+   const key=worldSeed^Math.imul(layer+7,13003)^Math.imul(i+31,71341);
+   const stride=2+Math.floor(random(key)()*3),block=Math.floor(index/stride);
+   const R=random((key^Math.imul(block+871,13729))|0);
+   const jog=index===block*stride+Math.floor(R()*stride);
+   // Give each pipe an exclusive lane. The middle lane on the transmission
+   // plane stays free for its chain drive, including at the tile seam.
+   const spacing=layer===1?w*.80:w*.83/(count-1);
+   const x=(w-spacing*(count-1))/2+i*spacing+(lane()-.5)*Math.min(17,spacing*.08);
+   const r=[7,10,14][layer]+i%2*2,extent=layer===1?w*.075:spacing*.44;
+   const minX=Math.max(4,x-extent),maxX=Math.min(w-4,x+extent);
+   const left=R()<.5?-1:1,lead=118+R()*220,tail=lead+175+R()*106;
+   const offset=left*Math.min(layer===1?w*.027:spacing*.16,36+R()*40);
+   const branchX=jog?Math.max(minX+r*1.5,Math.min(maxX-r*1.5,x+offset)):x;
+   const bends=jog&&Math.abs(branchX-x)>Math.max(12,r*1.15);
+   const points=bends?[[x,0],[x,lead],[branchX,lead],[branchX,tail],[x,tail],[x,BAKE_SPAN]]:[[x,0],[x,BAKE_SPAN]];
+   const py=bends?(lead+tail)/2:245+R()*410;
+   const pipeX=bends?branchX:x;
+   const collar=(jog||R()<.32)?py:null;
+   const pipe={i,r,points,pipeX,collar,fixture:null};
+   pipes.push(pipe);
+   for(let j=1;j<points.length;j++)reserve(points[j-1],points[j],r+3);
+   if(collar!==null)reserve([pipeX,collar],[pipeX,collar],r*1.5+3);
+   if(!jog||layer<1)continue;
+   const kind=R();
+   if(kind<.40){
+    const radius=layer===2?24:19;
+    if(pipeX-radius-5<minX||pipeX+radius+5>maxX)continue;
+    pipe.fixture={kind:'gauge',x:pipeX,y:py,radius,phase:R()*TAU};
+    reserve([pipeX,py],[pipeX,py],radius+7);
+   }else if(layer===2){
+    const lamp=kind<.77,reach=lamp?r+52:46;
+    const sides=[left,-left];
+    const side=sides.find(dir=>pipeX+dir*reach-(lamp?25:12)>minX&&pipeX+dir*reach+(lamp?25:12)<maxX);
+    if(!side)continue;
+    const x=pipeX+side*reach;
+    pipe.fixture={kind:lamp?'lamp':'vent',x,y:py,phase:R()*8};
+    reserve([pipeX,py],[x,py],lamp?12:10);
+    if(lamp)reserve([x,py],[x,py],26);
+    else reserve([x,py],[x,py-68],11);
+   }
+  }
+  return {pipes,obstacles};
  }
 
  // Apply atmospheric depth once at bake time, not with layer opacity or
@@ -362,26 +489,24 @@ export function createClockwork(options={}){
     }
    }
    for(const f of layout.fans)fanHousing(group,f,w);
-  }else{
-   // Each pipe enters and leaves its tile at the same lane and diameter.
-   // Curved jogs, collars, connected gauges and real relief outlets.
-   const laneR=random((worldSeed^Math.imul(layer+13,9137)^0x1fa571)|0),count=layer===-2?2:w<680?2+Math.floor(laneR()*2):2+Math.floor(laneR()*3);
-   for(let i=0;i<count;i++){
-    const x=(-.86+i*1.72/(count-1)+(laneR()-.5)*.20)*W+(layer-1)*27,r=(layer===-2?5:[7,11,15][layer])+(i%2)*2,z=0;
-    const dy=110+R()*180,y1=-dy,y2=y1-225-R()*85,dx=(i%2?-1:1)*(65+R()*90),p={x,z,r,branchX:x+dx,branchY:y1,points:[[x,0,z],[x,y1,z],[x+dx,y1,z],[x+dx,y2,z],[x,y2,z],[x,-S,z]]};
-    tube(group,p.points,r,layer===-2?iron:layer===0?(i%2?iron:copper):i%4===3?steel:copper);seam(group,x,0,z,r);
-    if(layer>0&&i%2===0){pressureTap(group,p,layer===2?24:19,R()*TAU);}
-    if(layer===2&&i%2===0){
-     const py=y1-125,xx=p.branchX+(p.branchX>0?-1:1)*46;relief(group,p,R());layout.steam.push({x:xx+w/2,y:-py-68,phase:R()*8});
-     const ly=(y1+y2)/2+(R()-.5)*48,pipeX=p.branchX;
-     const side=pipeX>0?-1:1,lx=pipeX+side*(r+52);
-     if(lx>-w/2+28&&lx<w/2-28){
-      seam(group,pipeX,ly,z,r);
-      box(group,(pipeX+lx)/2,ly+15,z+3,Math.abs(lx-pipeX),10,12,iron);
-      box(group,lx,ly+9,z+3,10,20,12,bronze);
-      lantern(group,lx,ly,z+9);
-      layout.lamps.push({x:lx+w/2,y:-ly,phase:R()*8});
-     }else R();
+  }else if(layout.plumbing){
+   for(const pipe of layout.plumbing.pipes){
+    const {i,r,points,pipeX,collar,fixture}=pipe,x=pipeX-w/2;
+    tube(group,points.map(([px,py])=>[px-w/2,-py,0]),r,
+     layer===0?(i%2?iron:copper):i%4===3?steel:copper,false);
+    if(collar!==null)seam(group,x,-collar,0,r);
+    if(!fixture)continue;
+    const y=-fixture.y,fx=fixture.x-w/2;
+    if(fixture.kind==='gauge'){
+     pressureTap(group,{branchX:x,branchY:y+70,z:0,r},fixture.radius,fixture.phase);
+    }else if(fixture.kind==='lamp'){
+     box(group,(x+fx)/2,y+15,3,Math.abs(fx-x),10,12,iron);
+     box(group,fx,y+9,3,10,20,12,bronze);
+     lantern(group,fx,y,9);
+     layout.lamps.push({x:fixture.x,y:fixture.y,phase:fixture.phase});
+    }else{
+     relief(group,{branchX:x,branchY:y+125,z:0,r},fixture.phase,fx);
+     layout.steam.push({x:fixture.x,y:fixture.y-68,phase:fixture.phase});
     }
    }
    for(const item of moving){if(item.parent!==group)continue;if(item.vapor){item.group.visible=false;}else if(item.osc)item.group.rotation.z=item.phase*.25;}

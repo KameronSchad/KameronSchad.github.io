@@ -17,11 +17,25 @@ function mesh(name){const m=j.meshes.find(x=>x.name===name);if(!m)throw Error('M
 return {body:mesh('Rocket body'),nose:mesh('Nose cone')};}
 function load(i){if(!meshes.has(i)){const p=fetch('../assets/models/rocket/'+names[i]+'.glb?v=2').then(r=>{if(!r.ok)throw Error('Model '+r.status);return r.arrayBuffer();}).then(readGLB);meshes.set(i,p);p.catch(()=>meshes.delete(i));}return meshes.get(i);}
 function rand(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
-function sample(prims,count,nose){const ts=[],cdf=[];let area=0;for(const {pos,idx} of prims)for(let k=0;k<idx.length;k+=3){const a=3*idx[k],b=3*idx[k+1],c=3*idx[k+2];const ux=pos[b]-pos[a],uy=pos[b+1]-pos[a+1],uz=pos[b+2]-pos[a+2],vx=pos[c]-pos[a],vy=pos[c+1]-pos[a+1],vz=pos[c+2]-pos[a+2];const ar=.5*Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);if(ar>1e-14){area+=ar;ts.push([pos,a,b,c]);cdf.push(area);}}
-if(!area)throw Error('Empty surface');const rng=rand(nose?137:811),out=new Float32Array(count*3),order=[];let yMin=Infinity,yMax=-Infinity;for(let i=0;i<count;i++){const u=(i+rng())/count*area;let lo=0,hi=cdf.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(cdf[mid]<u)lo=mid+1;else hi=mid;}const [p,a,b,c]=ts[lo],r=Math.sqrt(rng()),s=rng(),w0=1-r,w1=r*(1-s),w2=r*s;for(let q=0;q<3;q++)out[3*i+q]=p[a+q]*w0+p[b+q]*w1+p[c+q]*w2;yMin=Math.min(yMin,out[3*i+1]);yMax=Math.max(yMax,out[3*i+1]);}
-if(!nose)return out;
-// Order samples by axial/azimuth bins so each transition has nearby surface correspondence.
-for(let i=0;i<count;i++){const x=out[3*i]+.005403,z=out[3*i+2],y=out[3*i+1],v=(y-yMin)/Math.max(1e-8,yMax-yMin),a=(Math.atan2(z,x)+Math.PI)/(2*Math.PI);const key=Math.floor(v*180)*256+Math.floor(a*255);order.push({i,key,angle:a});}order.sort((a,b)=>a.key-b.key||a.angle-b.angle);const sorted=new Float32Array(out.length);for(let i=0;i<count;i++)sorted.set(out.subarray(order[i].i*3,order[i].i*3+3),i*3);return sorted;}
+function sampleBody(prims,count){const ts=[],cdf=[];let area=0;for(const {pos,idx} of prims)for(let k=0;k<idx.length;k+=3){const a=3*idx[k],b=3*idx[k+1],c=3*idx[k+2];const ux=pos[b]-pos[a],uy=pos[b+1]-pos[a+1],uz=pos[b+2]-pos[a+2],vx=pos[c]-pos[a],vy=pos[c+1]-pos[a+1],vz=pos[c+2]-pos[a+2];const ar=.5*Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);if(ar>1e-14){area+=ar;ts.push([pos,a,b,c]);cdf.push(area);}}
+if(!area)throw Error('Empty surface');const rng=rand(811),out=new Float32Array(count*3),order=[];let yMin=Infinity,yMax=-Infinity;for(let i=0;i<count;i++){const u=(i+rng())/count*area;let lo=0,hi=cdf.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(cdf[mid]<u)lo=mid+1;else hi=mid;}const [p,a,b,c]=ts[lo],r=Math.sqrt(rng()),s=rng(),w0=1-r,w1=r*(1-s),w2=r*s;for(let q=0;q<3;q++)out[3*i+q]=p[a+q]*w0+p[b+q]*w1+p[c+q]*w2;yMin=Math.min(yMin,out[3*i+1]);yMax=Math.max(yMax,out[3*i+1]);}
+return out;}
+// Axisymmetric nose exterior: intersect a fixed set of meridian rays with
+// the CAD-derived radial envelope. Every point keeps its azimuth and ray
+// angle during morphing, rather than matching unrelated random samples.
+function sample(prims,count,nose){
+ if(!nose)return sampleBody(prims,count);
+ const cx=-.0054032,base=.0889,rows=new Map();let top=base;
+ for(const {pos} of prims)for(let i=0;i<pos.length;i+=3){const y=pos[i+1],rad=Math.hypot(pos[i]-cx,pos[i+2]);if(y<base-.00001)continue;const k=Math.round(y*1e6);rows.set(k,Math.max(rows.get(k)||0,rad));top=Math.max(top,y);}
+ const profile=[[base,.0111125],...[...rows].sort((a,b)=>a[0]-b[0]).map(([y,r])=>[y/1e6,r]).filter(([y])=>y>base+.000001),[top,0]];
+ const rng=rand(137),out=new Float32Array(count*3);
+ for(let i=0;i<count;i++){
+  const az=2*Math.PI*rng(),theta=(Math.PI/2)*Math.pow(rng(),.75),dy=Math.sin(theta),dr=Math.cos(theta);let far=0;
+  for(let k=1;k<profile.length;k++){const [y1,r1]=profile[k-1],[y2,r2]=profile[k];const y=y1-base,ey=y2-y1,er=r2-r1,det=dr*ey-dy*er;if(Math.abs(det)<1e-12)continue;const t=(r1*ey-y*er)/det,u=(dy*r1-dr*y)/det;if(t>=0&&u>=-1e-5&&u<=1.00001)far=Math.max(far,t);}
+  const rad=far*dr;out[i*3]=cx+rad*Math.cos(az);out[i*3+1]=base+far*dy;out[i*3+2]=rad*Math.sin(az);
+ }
+ return out;
+}
 async function getNose(i){if(!clouds.has(i)){const p=load(i).then(m=>sample(m.nose,NOSE,true));clouds.set(i,p);p.catch(()=>clouds.delete(i));}return clouds.get(i);}
 const gl=canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:false});
 let program,bufA,bufB,locA,locB,uniforms,body,from,to;

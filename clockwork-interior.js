@@ -57,15 +57,24 @@ export function createClockwork(){
  const steamCanvas=document.createElement('canvas');steamCanvas.width=steamCanvas.height=64;const sc=steamCanvas.getContext('2d');const sg=sc.createRadialGradient(32,32,0,32,32,32);sg.addColorStop(0,'rgba(210,205,184,.42)');sg.addColorStop(.4,'rgba(170,168,150,.19)');sg.addColorStop(1,'rgba(130,130,120,0)');sc.fillStyle=sg;sc.fillRect(0,0,64,64);const steamMap=new T.CanvasTexture(steamCanvas);
  function vapor(parent,x,y,z,seed){for(let i=0;i<6;i++){const sprite=new T.Sprite(new T.SpriteMaterial({map:steamMap,transparent:true,depthWrite:false,opacity:.19}));parent.add(sprite);moving.push({parent,group:sprite,vapor:true,x,y,z,phase:(seed+i/6)%1});}}
  let width=0,height=0,range=0,previousScroll=0,prefetch=false;const span=720;
+ // All risers use the same cross-section and location at each chunk boundary.
+ // Local offsets return to their original lane before meeting the next chunk.
+ function riserSpec(layer,i,W){const count=layer===2?3:4;return {x:(-.84+i*1.68/(count-1))*W+(layer-1)*37,z:[-790,-445,-225][layer]+(i%2)*24,r:[8,13,18][layer]+(i%2)*2};}
+ function riserRoute(layer,i,W,offset,level){const {x,z,r}=riserSpec(layer,i,W),dx=(i%2===0?1:-1)*(layer===2?115:90)+Math.max(-28,Math.min(28,offset)),y1=-Math.max(75,Math.min(365,level)),y2=Math.max(-span+75,y1-185);return {x,z,r,branchX:x+dx,branchY:y1,points:[[x,0,z],[x,y1,z],[x+dx,y1,z],[x+dx,y2,z],[x,y2,z],[x,-span,z]]};}
+ function seam(parent,x,y,z,r){for(const [offset,width,rad,mat] of [[0,r*.95,r*1.25,bronze],[-r*.48,r*.20,r*1.38,iron],[r*.48,r*.20,r*1.38,iron]]){const m=new T.Mesh(cylGeo,mat);m.scale.set(rad,width,rad);m.position.set(x,y+offset,z);parent.add(m);}}
+ function plumb(parent,layer,i,W,offset,level,material){const p=riserRoute(layer,i,W,offset,level);tube(parent,p.points,p.r,material);seam(parent,p.x,0,p.z,p.r);return p;}
+ function pressureTap(parent,p,r,phase){const x=p.branchX,y=p.branchY-70,z=p.z;const stem=Math.max(4,p.r*.43);tube(parent,[[x,y,z],[x,y,z+34]],stem,bronze);cylinder(parent,x,y,z+13,stem*1.5,8,iron);gauge(parent,x,y,z+43,r,phase);}
+ function relief(parent,p,seed){const x=p.branchX,y=p.branchY-125,z=p.z,r=Math.max(4,p.r*.36),side=x>0?-1:1;const xx=x+side*46;
+  tube(parent,[[x,y,z],[xx,y,z],[xx,y+33,z+18],[xx,y+63,z+18]],r,bronze);
+  const valve=new T.Mesh(cylGeo,iron);valve.position.set(xx,y+51,z+18);valve.scale.set(r*1.7,r*1.4,r*1.7);parent.add(valve);
+  const nozzle=new T.Mesh(new T.CylinderGeometry(r*1.2,r*.8,7,16,1,true),bronze);nozzle.position.set(xx,y+63,z+18);parent.add(nozzle);vapor(parent,xx,y+68,z+18,seed);
+ }
  function buildChunk(index){const group=new T.Group();group.position.y=-index*span;scene.add(group);const R=random(7013+index*931),W=range;
   // Far riveted pressure-vessel lining. Some plates are recessed.
   for(let yy=-span;yy<40;yy+=238)for(let xx=-W;xx<W;xx+=310){const z=-940+R()*35;box(group,xx+153,yy+116,z,302,230,12,wall);for(const dx of [10,292])for(const dy of [10,222])cylinder(group,xx+dx,yy+dy,z+8,3.6,5,bolt);}
-  // Rear shafts and smaller trains, mostly in shadow.
-  for(let i=0;i<4;i++){const x=(-.72+i*.48)*W+(R()-.5)*100,y=-80-R()*510;train(group,x,y,-700-R()*80,[32,18,26],4.0,R()*2-1,R()*TAU,.00014,i);tube(group,[[x-170,20,-790],[x-170,y,-790],[x+100,y,-790],[x+100,-span-20,-790]],8,iron);}
-  // Mid-depth gear banks and intersecting, curved copper plumbing.
-  for(let i=0;i<4;i++){const x=(-.72+i*.43)*W+(R()-.5)*95,y=-110-R()*390,z=-415-R()*100;const ns=i%2?[38,22,16]:[46,26,18];train(group,x,y,z,ns,4.3+Math.floor(R()*2),i%2?-.8:.6,R()*TAU,.000095+R()*.000055,i);const px=x-80-R()*55;const py=y-85; tube(group,[[px,35,z+50],[px,py,z+50],[px+130,py,z+50],[px+130,-span-50,z+50]],12+R()*5,copper);if(i%2===0)gauge(group,px+130,py+10,z+78,20+R()*5,R()*TAU);}
-  // Foreground framing is still well behind the website surface, at z≈−200.
-  for(let i=0;i<3;i++){const x=(-.74+i*.73)*W+(R()-.5)*85,y=-130-R()*390,z=-220-R()*60;train(group,x,y,z,[42,24],4.6,i%2?-.5:.7,R()*TAU,.000085+R()*.00004,i+1);const px=x-110,py=-50-R()*570; tube(group,[[px,45,z+38],[px,py,z+38],[px+180,py,z+38],[px+180,-span-35,z+38]],16+R()*6,i===1?iron:copper);if(i!==1){lantern(group,px+70,py+52,z+70);vapor(group,px+180,py,z+55,R());}}
+  for(let i=0;i<4;i++){const x=(-.72+i*.48)*W+(R()-.5)*100,y=-80-R()*510;train(group,x,y,-700-R()*80,[32,18,26],4.0,R()*2-1,R()*TAU,.00014,i);plumb(group,0,i,W,x*.1,-y,iron);}
+  for(let i=0;i<4;i++){const x=(-.72+i*.43)*W+(R()-.5)*95,y=-110-R()*390,z=-415-R()*100;const ns=i%2?[38,22,16]:[46,26,18];train(group,x,y,z,ns,4.3+Math.floor(R()*2),i%2?-.8:.6,R()*TAU,.000095+R()*.000055,i);const px=x-80-R()*55,py=y-85;R();const p=plumb(group,1,i,W,px*.1,-py,copper);if(i%2===0)pressureTap(group,p,20+R()*5,R()*TAU);}
+  for(let i=0;i<3;i++){const x=(-.74+i*.73)*W+(R()-.5)*85,y=-130-R()*390,z=-220-R()*60;train(group,x,y,z,[42,24],4.6,i%2?-.5:.7,R()*TAU,.000085+R()*.00004,i+1);const px=x-110,py=-50-R()*570;R();const p=plumb(group,2,i,W,px*.1,-py,i===1?iron:copper);if(i!==1){lantern(group,px+70,py+52,z+70);relief(group,p,R());}}
   batch(group);chunks.set(index,group);}
  function disposeChunk(index){const group=chunks.get(index);scene.remove(group);for(let i=lights.length-1;i>=0;i--)if(lights[i].parent===group)lights.splice(i,1);for(let i=moving.length-1;i>=0;i--)if(moving[i].parent===group)moving.splice(i,1);group.traverse(o=>{if(o.isMesh&&o.geometry!==cylGeo&&o.geometry!==sphereGeo&&!sharedGearGeometry.has(o.geometry)&&![...gcache.values()].includes(o.geometry))o.geometry.dispose();if(o.isSprite)o.material.dispose();});chunks.delete(index);}
  function render(w,h,scroll,now,rect,fast=false){const ratio=Math.min(1.35,2000/Math.max(w,h),devicePixelRatio||1);if(w!==width||h!==height){width=w;height=h;range=Math.max(700,w*.76);for(const i of [...chunks.keys()])disposeChunk(i);camera.aspect=w/h;camera.updateProjectionMatrix();}const rw=Math.max(1,Math.round(w*ratio)),rh=Math.max(1,Math.round(h*ratio));if(renderer.domElement.width!==rw||renderer.domElement.height!==rh)renderer.setSize(rw,rh,false);

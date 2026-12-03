@@ -2,7 +2,7 @@
    during scrolling. All apertures use the same document-space tile registry. */
 const SPAN=900,TAU=Math.PI*2;
 const PLANES=[{layer:-1,speed:.075},{layer:-2,speed:.20},{layer:0,speed:.42},{layer:1,speed:.66},{layer:2,speed:.92}];
-const WORLD_URL=new URL('./clockwork-interior.js?v=14',import.meta.url).href;
+const WORLD_URL=new URL('./clockwork-interior.js?v=15',import.meta.url).href;
 const spriteKey=(g,layer)=>'g:'+layer+':'+g.n+':'+g.material+':'+g.style+':'+(g.large?'large':'normal');
 const tileKey=(layer,index)=>'t:'+layer+':'+index;
 const make=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
@@ -85,6 +85,18 @@ export function createClockworkCompositor(){
   });
   tile.releases.push(free);
  }
+ // A single reusable impeller image, in the very back of the chamber.
+ // The rear plate carries the stationary duct and its local lighting.
+ function addFan(tile,f,priority){
+  const wrap=make('div','clockwork-fan-anchor'),el=make('img','clockwork-fan-rotor');el.alt='';el.decoding='async';el.draggable=false;
+  wrap.style.left=px(f.x);wrap.style.top=px(f.y);wrap.append(el);tile.node.append(wrap);
+  tile.waiting++;const free=acquire('fan:axial:deep',{type:'sprite',spec:{kind:'fan',layer:-2}},priority+.12,data=>{
+   if(!tile.alive)return;tile.waiting=Math.max(0,tile.waiting-1);
+   const size=data.side*f.radius*.735/data.pitch;
+   Object.assign(wrap.style,{width:px(size),height:px(size),marginLeft:px(-size/2),marginTop:px(-size/2)});
+   el.src=data.url;decodeAsset(el,tile);const animation=rotateGear(el,f);if(tile.active===false)animation?.pause();tile.animations.push({el,gear:f,animation});
+  });tile.releases.push(free);
+ }
  // The chain follows the external tangents and wraps the pitch circles.
  function chainPath(g){
   const dx=g.x2-g.x,dy=g.y2-g.y,d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d,cos=(g.r1-g.r2)/d,sin=Math.sqrt(1-cos*cos);
@@ -126,6 +138,7 @@ export function createClockworkCompositor(){
    if(!tile.alive)return;
    const pipes=make('img','clockwork-pipe-tile');pipes.alt='';pipes.draggable=false;pipes.decoding='async';pipes.src=data.url;
    node.append(pipes);decodeAsset(pipes,tile);
+   for(const f of data.fans||[])addFan(tile,f,priority);
    for(const g of data.gears||[]){const radius=(g.n*4.6/2+24)*g.scale;if(g.x+radius>=0&&g.x-radius<=width)addGear(tile,g,priority);}
    for(const g of data.chains||[]){if(Math.min(g.x-g.r1,g.x2-g.r2)<=plane.view.item.left+plane.view.item.width&&Math.max(g.x+g.r1,g.x2+g.r2)>=plane.view.item.left)addChain(tile,g);}
    for(const g of data.sparks||[]){if(g.x>=0&&g.x<=width)addSparks(tile,g);}

@@ -205,14 +205,14 @@ body{font-size:15px;line-height:1.57}
   function panelRect(el){const r=el.getBoundingClientRect();return {left:r.left+scrollX,top:r.top+scrollY,width:r.width,height:r.height};}
   function requestScene(){if(!chamber)return;const warm=[];for(const [el,state] of panels){if(state.warming&&!dropped.has(el)&&!el.classList.contains('mechanical-fallen'))warm.push(state.warmRect||panelRect(el));}chamber.sync([...apertureCache.values()],warm);}
   function warmPanel(el,state){if(!state.warming){state.warming=true;state.warmRect=panelRect(el);makeScene();requestScene();}}
-  function releaseWhenReady(el,state,instant=false){
+  function releaseWhenReady(el,state,instant=false,bulk=false){
    const token=state.releaseToken=(state.releaseToken||0)+1;
    state.warmRect=panelRect(el);
    const deadline=performance.now()+20000;
    const check=()=>{
     if(state.releaseToken!==token||state.removed!==4||!el.isConnected)return;
     const rect=state.warmRect,offscreen=rect.top+rect.height<=scrollY||rect.top>=scrollY+innerHeight;
-    const readiness=chamber?.revealReadiness(rect);
+    const readiness=chamber?.revealReadiness(rect,bulk);
     if((instant&&offscreen)||readiness==='ready'){fall(el,state,instant);return;}
     if(chamberFailed||readiness==='failed'||performance.now()>=deadline){
      chamberFailed=true;
@@ -230,7 +230,7 @@ body{font-size:15px;line-height:1.57}
     revealStatus=document.createElement('p');revealStatus.className='mechanical-restore mechanical-reveal-status';revealStatus.setAttribute('role','status');revealStatus.hidden=true;document.body.append(revealStatus);
    }
    if(!chamber&&!chamberLoading&&!chamberFailed){
-    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=17',script?script.src:location.href);
+    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=18',script?script.src:location.href);
     import(url.href).then(m=>{chamber=m.createClockworkCompositor();requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork compositor unavailable',e);}).finally(()=>{chamberLoading=false;});
    }
   }
@@ -364,7 +364,7 @@ body{font-size:15px;line-height:1.57}
      }state.removed=4;
      // Parent apertures already reveal the entire nested assembly.
      if(nested){let p=el.parentElement,covered=false;while(p){if(set.has(p)||p.classList.contains('mechanical-fallen')||p.classList.contains('mechanical-falling')){covered=true;break;}p=p.parentElement;}if(covered){state.inertBefore=el.inert;continue;}}
-     state.warming=true;releaseWhenReady(el,state,!visible);
+     state.warming=true;releaseWhenReady(el,state,!visible,true);
     }
    }finally{bulkRelease=false;measureApertures();}
   });

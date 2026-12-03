@@ -1,5 +1,6 @@
 /* Lazy-loaded, perspective-rendered clockwork chamber. Original procedural geometry. */
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import {mechanismSize} from './clockwork-mechanisms.js?v=1';
 const PI=Math.PI,TAU=2*PI;
 function random(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 // All distances in the bake layout are in tile-space pixels.
@@ -313,10 +314,15 @@ export function createClockwork(options={}){
   const shift=index%2!==0?BAKE_SPAN:0;
   const driveSegment=crossDrive&&[crossDrive.chain.x,crossDrive.chain.y-shift,crossDrive.chain.x2,crossDrive.chain.y2-shift];
   const driveRadius=crossDrive&&Math.max(crossDrive.chain.r1,crossDrive.chain.r2)+12;
+  // The serpentine belt needs one larger pocket. Plan its footprint
+  // alongside the cross-seam chain before adding smaller gear trains.
+  const belt=layer===1?fitMechanism(w,index,layer,[],driveSegment?
+   obstacles.concat({segment:driveSegment,radius:driveRadius}):obstacles,footprint):null;
   function fits(gs){
    return gs.every(g=>{
     const r=footprint(g);
     return g.x>=-r*.15&&g.x<=w+r*.15&&g.y-r>=8&&g.y+r<=BAKE_SPAN-8
+     &&(!belt||distanceToMechanism(g,belt)>r+7)
      &&(!driveSegment||distanceToSegment(g.x,g.y,...driveSegment)>r+driveRadius)
      &&obstacles.every(o=>distanceToSegment(g.x,g.y,...o.segment)>r+o.radius+8)
      &&chains.every(c=>distanceToSegment(g.x,g.y,c.x,c.y,c.x2,c.y2)>r+Math.max(c.r1,c.r2)+10)
@@ -351,7 +357,37 @@ export function createClockwork(options={}){
    }
   }
   if(crossDrive&&index%2===0){G.push(...crossDrive.gears);chains.push(crossDrive.chain);}
-  return {gears:G,steam,lamps,chains,sparks,fans,random:R,plumbing};
+  const hardware=obstacles.concat(chains.map(c=>({segment:[c.x,c.y,c.x2,c.y2],radius:Math.max(c.r1,c.r2)+8})));
+  if(driveSegment)hardware.push({segment:driveSegment,radius:driveRadius});
+  const mechanism=layer===1?belt:fitMechanism(w,index,layer,G,hardware,footprint);
+  return {gears:G,steam,lamps,chains,sparks,fans,random:R,plumbing,mechanism};
+ }
+
+ function distanceToMechanism(g,{x,y,width,height}){
+  return Math.hypot(Math.max(Math.abs(g.x-x)-width/2,0),Math.max(Math.abs(g.y-y)-height/2,0));
+ }
+
+ function fitMechanism(w,index,layer,gears,hardware,footprint){
+  const kind=['escapement','belt','cylinder'][layer];
+  if(!kind)return null;
+  const R=random((worldSeed^Math.imul(index+8561,88117)^Math.imul(layer+29,41863))|0);
+  const scale=Math.min(kind==='belt'?1.05:1.18,Math.max(.63,w/1170))*(.86+R()*.18);
+  const [nominalWidth,nominalHeight]=mechanismSize[kind];
+  const width=nominalWidth*scale,height=nominalHeight*scale,margin=11;
+  if(width+margin*2>=w)return null;
+  for(let trial=0;trial<32;trial++){
+   const x=width/2+margin+R()*(w-width-margin*2);
+   const y=height/2+margin+R()*(BAKE_SPAN-height-margin*2);
+   const l=x-width/2,r=x+width/2,t=y-height/2,b=y+height/2;
+   if(gears.some(g=>distanceToMechanism(g,{x,y,width,height})<footprint(g)+7))continue;
+   const sides=[[l,t,r,t],[r,t,r,b],[r,b,l,b],[l,b,l,t]];
+   if(hardware.some(({segment,radius})=>{
+    const [px,py]=segment;
+    return (px>=l&&px<=r&&py>=t&&py<=b)||sides.some(side=>segmentClearance(side,segment)<radius+7);
+   }))continue;
+   return {kind,x,y,width,height,phase:R()*360,mirrored:R()<.5};
+  }
+  return null;
  }
 
  function seamDrive(w,block,module){
@@ -513,7 +549,7 @@ export function createClockwork(options={}){
   }
   // Leave all animated gear surfaces out of the tile. They are shared sprites.
   const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer,false,false,layout.fans),.96);
-  disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,sparks:layout.sparks,fans:layout.fans};
+  disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,sparks:layout.sparks,fans:layout.fans,mechanism:layout.mechanism};
  }
  async function bakeSprite(spec,dpr){if(spec.kind==='fan'){const {canvas,side,pitch}=makeFanSprite(dpr);return {blob:await artworkBlob(gradeDepth(canvas,-2,false,true),.97),side,pitch};}const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2,spec.n===144,true),.99),side,pitch};}
 

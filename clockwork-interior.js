@@ -3,12 +3,12 @@ import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.modul
 const PI=Math.PI,TAU=2*PI;
 function random(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 export function createClockwork(options={}){
- const {canvas=null,pixelRatio=1,worker=false}=options,makeCanvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
- const renderer=new T.WebGLRenderer({...(canvas?{canvas}:{}),alpha:false,antialias:!worker,powerPreference:'high-performance',preserveDrawingBuffer:false});
- renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.26;renderer.setClearColor(0x080706,1);
- const scene=new T.Scene();scene.background=new T.Color(0x080706);scene.fog=new T.FogExp2(0x100c08,.00029);
+ const {canvas=null,pixelRatio=1,worker=false,bake=false,lightTheme=false}=options,makeCanvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
+ const renderer=new T.WebGLRenderer({...(canvas?{canvas}:{}),alpha:bake,antialias:bake||!worker,powerPreference:'high-performance',preserveDrawingBuffer:false});
+ renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=lightTheme?1.55:1.26;renderer.setClearColor(0x080706,1);
+ const scene=new T.Scene();scene.background=new T.Color(lightTheme?0x8a7e68:0x080706);scene.fog=new T.FogExp2(lightTheme?0x8e816a:0x100c08,.00029);
  const camera=new T.PerspectiveCamera(37,1,10,4200);
- scene.add(new T.AmbientLight(0xaca292,.50));const hemi=new T.HemisphereLight(0xb8b1a4,0x413020,.55);scene.add(hemi);
+ scene.add(new T.AmbientLight(lightTheme?0xe5e0ce:0xaca292,lightTheme?1.0:.50));const hemi=new T.HemisphereLight(0xb8b1a4,lightTheme?0x8e7556:0x413020,lightTheme?.9:.55);scene.add(hemi);
  const key=new T.DirectionalLight(0xf1c195,1.55);key.position.set(-450,600,1100);scene.add(key);
  const fill=new T.DirectionalLight(0x929ba1,.40);fill.position.set(550,-240,400);scene.add(fill);
  const rng=random(18237),texCanvas=makeCanvas();texCanvas.width=texCanvas.height=256;const tc=texCanvas.getContext('2d'),im=tc.createImageData(256,256);
@@ -18,7 +18,7 @@ export function createClockwork(options={}){
  const tex=new T.CanvasTexture(texCanvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
  const bump=tex.clone();bump.colorSpace=T.NoColorSpace;bump.needsUpdate=true;
  const mat=(color,roughness=.65,metalness=.57)=>new T.MeshStandardMaterial({color,roughness,metalness,map:tex,bumpMap:bump,bumpScale:.45});
- const brass=mat(0xa17840,.55,.70),bronze=mat(0x805334,.64,.67),iron=mat(0x4b4841,.77,.57),steel=mat(0x68645a,.67,.65),copper=mat(0x96623c,.59,.65),dark=mat(0x242421,.88,.3),wall=mat(0x343029,.95,.25),bolt=mat(0x786650,.59,.69),black=mat(0x181711,.85,.3);
+ const brass=mat(lightTheme?0xc5a466:0xa17840,.55,.70),bronze=mat(lightTheme?0xa37b56:0x805334,.64,.67),iron=mat(lightTheme?0x77766d:0x4b4841,.77,.57),steel=mat(lightTheme?0xaaa99d:0x68645a,.67,.65),copper=mat(lightTheme?0xb37b52:0x96623c,.59,.65),dark=mat(lightTheme?0x62584a:0x242421,.88,.3),wall=mat(lightTheme?0xb1a18a:0x343029,.95,.25),bolt=mat(lightTheme?0xa08b6e:0x786650,.59,.69),black=mat(lightTheme?0x453c30:0x181711,.85,.3);
  const colors=[brass,bronze,iron,steel],gcache=new Map(),chunks=new Map(),moving=[],lights=[];const activeLights=Array.from({length:3},()=>{const light=new T.PointLight(0xffad5b,0,560,2);scene.add(light);return light;});
  const cylGeo=new T.CylinderGeometry(1,1,1,20),sphereGeo=new T.SphereGeometry(1,16,10);
  function cylinder(parent,x,y,z,r,depth,material){const m=new T.Mesh(cylGeo,material);m.rotation.x=PI/2;m.scale.set(r,depth,r);m.position.set(x,y,z);parent.add(m);return m;}
@@ -90,26 +90,104 @@ export function createClockwork(options={}){
   }else{camera.clearViewOffset();renderer.setViewport(0,0,rw,rh);}
   renderer.render(scene,camera);renderer.setScissorTest(false);camera.clearViewOffset();renderer.setViewport(0,0,rw,rh);
   return renderer.domElement;}
- return {render,canvas:renderer.domElement};
+
+ // Static, perspective-inspired orthographic artwork for compositor layers.
+ // The same machined meshes and physically based materials are used here;
+ // no 3D rendering or bitmap copying is required during normal scrolling.
+ const BAKE_SPAN=900,BAKE_MODULE=4.6;
+ const bakeScene=new T.Scene(),bakeCamera=new T.OrthographicCamera(-1,1,1,-1,.1,4000);
+ const ba=new T.AmbientLight(lightTheme?0xf2e7d4:0xc3b49e,lightTheme?1.3:.80);
+ const bh=new T.HemisphereLight(0xe3ddcf,lightTheme?0x9c8061:0x433022,lightTheme?1.1:.65);
+ const bk=new T.DirectionalLight(0xffd6aa,lightTheme?2.0:2.1);bk.position.set(-300,450,950);
+ const bf=new T.DirectionalLight(0xc9d9e4,lightTheme?.8:.52);bf.position.set(500,-250,400);
+ bakeScene.add(ba,bh,bk,bf);
+ function bakeView(group,w,h,centerY,opaque=false,dpr=1){
+  const scale=Math.min(dpr,2048/Math.max(w,h));renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false);
+  renderer.setScissorTest(false);renderer.setViewport(0,0,renderer.domElement.width,renderer.domElement.height);
+  renderer.setClearColor(lightTheme?0x9b8d75:0x171512,opaque?1:0);
+  bakeCamera.left=-w/2;bakeCamera.right=w/2;bakeCamera.top=h/2;bakeCamera.bottom=-h/2;bakeCamera.position.set(0,centerY,1100);bakeCamera.lookAt(0,centerY,0);bakeCamera.updateProjectionMatrix();
+  bakeScene.add(group);renderer.render(bakeScene,bakeCamera);bakeScene.remove(group);
+  return renderer.domElement;
+ }
+ function disposeBaked(group){for(let i=lights.length-1;i>=0;i--)if(lights[i].parent===group)lights.splice(i,1);for(let i=moving.length-1;i>=0;i--)if(moving[i].parent===group)moving.splice(i,1);group.traverse(o=>{if(o.isMesh&&o.geometry!==cylGeo&&o.geometry!==sphereGeo&&!sharedGearGeometry.has(o.geometry)&&![...gcache.values()].includes(o.geometry))o.geometry.dispose();if(o.isSprite)o.material.dispose();});}
+ function makeGearSprite(spec,dpr){
+  const group=new T.Group(),n=spec.n,r=n*BAKE_MODULE/2,side=Math.ceil(2*(r+BAKE_MODULE+5));
+  gear(group,0,0,0,n,BAKE_MODULE,Math.max(7,BAKE_MODULE*2),colors[spec.material],spec.style,0,0);
+  const cv=bakeView(group,side,side,0,false,Math.max(1.4,dpr));disposeBaked(group);return {canvas:cv,side,pitch:r};
+ }
+ function tileLayout(w,index,layer){
+  const R=random(53801+index*971+layer*13131),G=[],steam=[],lamps=[],W=w/2;
+  const module=BAKE_MODULE,scale=[.68,.86,1.03][layer];
+  const nOptions=[18,24,32,42,56];
+  function addTrain(x,y,ns,ang,phase,speed,style=0,sc=scale){
+   let oldN=ns[0],px=x,py=y,ph=phase,sp=speed;
+   for(let k=0;k<ns.length;k++){const n=ns[k];if(k){const a=ang+(k-1)*(k%2?0:.95),dist=module*sc*(oldN+n)/2;px+=Math.cos(a)*dist;py+=Math.sin(a)*dist;ph=a+PI+(oldN/n)*a-PI/n-(oldN/n)*ph;sp=-sp*oldN/n;}
+    const material=(style+k)%4,form=k%3===2?2:k%2;G.push({x:px,y:py,n,material,style:form,scale:sc,phase:ph,speed:sp,large:false});oldN=n;
+   }
+  }
+  // A rare deep, enormous reduction wheel and its faster driving pinion.
+  if(layer===0&&R()<.13){const x=w*(.30+R()*.40),y=BAKE_SPAN*(.35+R()*.30),sc=1.62;const start=G.length;addTrain(x,y,[96,24],R()*TAU,R()*TAU,.000013,1,sc);G[start].large=true;G[start+1].large=true;}
+  const cols=w<700?2:Math.min(4,Math.max(2,Math.floor(w/340)));
+  for(let row=0;row<2;row++)for(let i=0;i<cols;i++){
+   const x=(i+.40+R()*.20)*w/cols,y=170+row*410+(R()-.5)*120,ns=[nOptions[2+Math.floor(R()*3)],nOptions[Math.floor(R()*2)]];
+   if(layer===1&&R()>.65)ns.push(24);addTrain(x,y,ns,(i%2?2.8:.35)+(R()-.5)*.9,R()*TAU,(.000085+R()*.00008)*(layer===0?.72:1),(i+row+layer)%4);
+  }
+  return {gears:G,steam,lamps,random:R};
+ }
+ async function bakeTile(w,index,layer,dpr){
+  const layout=tileLayout(w,index,layer),R=layout.random,group=new T.Group(),W=w*.55,S=BAKE_SPAN;
+  // Rear metal backing uses a fixed tile seam; other layers are transparent.
+  if(layer===-1){
+   for(let y=0;y<S;y+=225)for(let x=-W;x<W;x+=260){
+    box(group,x+130,-y-112.5,-20,257,222,8,wall);for(const dx of [8,252])for(const dy of [8,217])cylinder(group,x+dx,-y-dy,-14,2.7,5,bolt);
+   }
+  }else{
+   // Each pipe enters and leaves its tile at the same lane and diameter.
+   // Curved jogs, collars, connected gauges and real relief outlets.
+   const count=w<680?(layer===2?2:3):(layer===2?3:4);
+   for(let i=0;i<count;i++){
+    const x=(-.86+i*1.72/(count-1))*W+(layer-1)*27,r=[7,11,15][layer]+(i%2)*2,z=0;
+    const dy=110+R()*180,y1=-dy,y2=y1-225-R()*85,dx=(i%2?-1:1)*(65+R()*90),p={x,z,r,branchX:x+dx,branchY:y1,points:[[x,0,z],[x,y1,z],[x+dx,y1,z],[x+dx,y2,z],[x,y2,z],[x,-S,z]]};
+    tube(group,p.points,r,layer===0?iron:i%3===1?steel:copper);seam(group,x,0,z,r);
+    if(layer>0&&i%2===0){pressureTap(group,p,layer===2?24:19,R()*TAU);}
+    if(layer===2&&i%2===0){
+     const py=y1-125,xx=p.branchX+(p.branchX>0?-1:1)*46;relief(group,p,R());layout.steam.push({x:xx+w/2,y:-py-68,phase:R()*8});
+     const lx=x+(i%2?-75:75),ly=-S*.66+(R()-.5)*80;lantern(group,lx,ly,0);layout.lamps.push({x:lx+w/2,y:-ly,phase:R()*8});
+    }
+   }
+   for(const item of moving){if(item.parent!==group)continue;if(item.vapor){item.group.visible=false;}else if(item.osc)item.group.rotation.z=item.phase*.25;}
+  }
+  // Leave all animated gear surfaces out of the tile. They are shared sprites.
+  const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await cv.convertToBlob({type:'image/webp',quality:.94});
+  disposeBaked(group);return {blob,gears:layer<0?[]:layout.gears,steam:layout.steam,lamps:layout.lamps};
+ }
+ async function bakeSprite(spec,dpr){const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await canvas.convertToBlob({type:'image/webp',quality:.96}),side,pitch};}
+
+ return {render,canvas:renderer.domElement,bakeTile,bakeSprite};
 }
 
 // A separate module worker owns geometry construction, animation and WebGL.
 // Only finished GPU-backed ImageBitmaps and their camera coordinates cross
 // the thread boundary. The page can keep scrolling while a frame is built.
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
- let world=null,failed=false;
+ let world=null,failed=false,queue=Promise.resolve(),dpr=1;
  self.onmessage=e=>{
   const m=e.data;
-  if(m.type==='init'){
-   try{world=createClockwork({canvas:new OffscreenCanvas(1,1),pixelRatio:m.dpr,worker:true});self.postMessage({type:'ready'});}
+  if(m.type==='bakeInit'){
+   try{dpr=m.dpr||1;world=createClockwork({canvas:new OffscreenCanvas(1,1),pixelRatio:dpr,worker:true,bake:true,lightTheme:!!m.light});self.postMessage({type:'bakeReady'});}
    catch(error){failed=true;self.postMessage({type:'error',message:String(error)});}
    return;
   }
-  if(m.type!=='frame'||!world||failed)return;
-  try{
-   const cv=world.render(m.w,m.h+2*m.pad,m.scroll,m.now,m.bounds,m.fast,m.h);
-   const bitmap=cv.transferToImageBitmap();
-   self.postMessage({type:'frame',bitmap,id:m.id,scroll:m.scroll,w:m.w,h:m.h,pad:m.pad},[bitmap]);
-  }catch(error){failed=true;self.postMessage({type:'error',message:String(error)});}
+  if(m.type==='init'){
+   try{world=createClockwork({canvas:new OffscreenCanvas(1,1),pixelRatio:m.dpr,worker:true,lightTheme:!!m.light});self.postMessage({type:'ready'});}
+   catch(error){failed=true;self.postMessage({type:'error',message:String(error)});}return;
+  }
+  if(!world||failed)return;
+  if(m.type==='tile'||m.type==='sprite'){
+   queue=queue.then(async()=>{try{const asset=m.type==='tile'?await world.bakeTile(m.w,m.index,m.layer,dpr):await world.bakeSprite(m.spec,dpr);self.postMessage({type:'asset',key:m.key,...asset});}catch(error){self.postMessage({type:'assetError',key:m.key,message:String(error)});}});return;
+  }
+  if(m.type!=='frame')return;
+  try{const cv=world.render(m.w,m.h+2*m.pad,m.scroll,m.now,m.bounds,m.fast,m.h);const bitmap=cv.transferToImageBitmap();self.postMessage({type:'frame',bitmap,id:m.id,scroll:m.scroll,w:m.w,h:m.h,pad:m.pad},[bitmap]);}
+  catch(error){failed=true;self.postMessage({type:'error',message:String(error)});}
  };
 }

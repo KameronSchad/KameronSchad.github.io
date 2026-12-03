@@ -313,7 +313,7 @@ export function createClockwork(options={}){
  // Apply atmospheric depth once at bake time, not with layer opacity or
  // expensive live CSS filters. Preserve alpha exactly: solid metal remains
  // solid; only holes and the anti-aliased silhouette are transparent.
- function gradeDepth(source,layer,giant=false,isGear=false,fans=[],recess=null){
+ function gradeDepth(source,layer,giant=false,isGear=false,fans=[]){
   const cv=makeCanvas();cv.width=source.width;cv.height=source.height;const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0);
   const im=ctx.getImageData(0,0,cv.width,cv.height),d=im.data;
   const [exposure,sat]=giant?[.43,.35]:layer===-1?[.13,.22]:layer===-2?[.22,.27]:layer===0?[.38,.43]:layer===1?[.62,.57]:[.90,.72];
@@ -329,7 +329,6 @@ export function createClockwork(options={}){
    }
   }
   ctx.putImageData(im,0,0);
-  if(recess)drawRecess(ctx,recess,cv.height/BAKE_SPAN);
   // Bake soft cast shadows and slight distance defocus into the cached asset.
   // No runtime filters, and the metal's alpha is never reduced for distance.
   const out=makeCanvas();out.width=cv.width;out.height=cv.height;const oc=out.getContext('2d');
@@ -339,63 +338,8 @@ export function createClockwork(options={}){
   oc.drawImage(cv,0,0);return out;
  }
  function artworkBlob(cv,quality){return typeof cv.convertToBlob==='function'?cv.convertToBlob({type:'image/webp',quality}):new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed')),'image/webp',quality));}
- function drawRecess(ctx,{x,y,w,h,lean},scale){
-  ctx.save();ctx.scale(scale,scale);ctx.translate(x,y);
-  const vx=w*lean,vy=-h*.12;
-  function corners(q){
-   return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]
-    .map(([a,b])=>[vx+(a-vx)*q,vy+(b-vy)*q]);
-  }
-  function polygon(points,fill){
-   ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);
-   ctx.closePath();ctx.fillStyle=fill;ctx.fill();
-  }
-  const lip=corners(1),end=corners(.13);
-  ctx.fillStyle='#302b24';ctx.fillRect(-w/2-13,-h/2-13,w+26,h+26);
-  ctx.fillStyle='#131311';ctx.fillRect(-w/2-9,-h/2-9,w+18,h+18);
-  ctx.strokeStyle='#564739';ctx.lineWidth=2;ctx.strokeRect(-w/2-12,-h/2-12,w+24,h+24);
-  polygon(lip,'#0a0b0b');
-  const tones=['#25221e','#342a22','#39352d','#292b26'];
-  for(let i=0;i<4;i++){
-   const j=(i+1)%4,mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
-   const gradient=ctx.createLinearGradient(...mid(lip[i],lip[j]),...mid(end[i],end[j]));
-   gradient.addColorStop(0,tones[i]);gradient.addColorStop(.65,'#141513');gradient.addColorStop(1,'#0a0b0b');
-   const face=[lip[i],lip[j],end[j],end[i]];
-   polygon(face,gradient);
-   ctx.save();ctx.clip();
-   // Fine pitting follows the same narrowing projection as the framing.
-   const wear=random((Math.round(w*13+h*11)^i*18731)|0);
-   for(let mark=0;mark<180;mark++){
-    const depth=.17+wear()*.83,t=wear(),sides=corners(depth);
-    const a=sides[i],b=sides[j];
-    ctx.fillStyle=mark%3?'#100d0b33':'#91816927';
-    ctx.fillRect(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,
-     (.6+wear()*4)*depth,(.65+wear()*2)*depth);
-   }
-   ctx.restore();
-  }
-  for(const q of [.18,.24,.32,.43,.58,.77]){
-   const a=corners(q),b=corners(q*.943);
-   for(let i=0;i<4;i++){
-    const j=(i+1)%4;
-    polygon([a[i],a[j],b[j],b[i]],i===2?'#23211d':i===3?'#39372f':'#1c1b18');
-   }
-   ctx.strokeStyle=q>.4?'#655746':'#353732';ctx.lineWidth=2.2*q;
-   ctx.beginPath();ctx.moveTo(...a[3]);ctx.lineTo(...a[0]);ctx.lineTo(...a[1]);ctx.lineTo(...a[2]);ctx.stroke();
-  }
-  for(const t of [.18,.33,.5,.67,.82]){
-   const floor=(q)=>{const p=corners(q);return [p[3][0]+(p[2][0]-p[3][0])*t,p[3][1]];};
-   ctx.strokeStyle='#74675840';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(...floor(1));ctx.lineTo(...floor(.25));ctx.stroke();
-  }
-  for(const side of [-1,1])for(const yy of [-h/2+14,0,h/2-14]){
-   ctx.fillStyle='#171513';ctx.beginPath();ctx.arc(side*(w/2+10),yy,2.8,0,TAU);ctx.fill();
-  }
-  ctx.restore();
- }
-
  async function bakeTile(w,index,layer,dpr){
   const layout=tileLayout(w,index,layer),R=layout.random,group=new T.Group(),W=w*.55,S=BAKE_SPAN;
-  let recess=null;
   // Rear metal backing uses a fixed tile seam; other layers are transparent.
   if(layer===-1){
    // Staggered, overlapping boiler plates, with irregular rectangular seams
@@ -418,11 +362,6 @@ export function createClockwork(options={}){
     }
    }
    for(const f of layout.fans)fanHousing(group,f,w);
-   // Place one occasional service passage along the rear framing.
-   const A=random((worldSeed^Math.imul(index+351,63761)^0x324af)|0);
-   if(!layout.fans.length&&A()<.8){
-    recess={x:w*(.30+A()*.40),y:S*(.38+A()*.24),w:Math.min(540,w*.58),h:365+A()*140,lean:(A()-.5)*.48};
-   }
   }else{
    // Each pipe enters and leaves its tile at the same lane and diameter.
    // Curved jogs, collars, connected gauges and real relief outlets.
@@ -448,7 +387,7 @@ export function createClockwork(options={}){
    for(const item of moving){if(item.parent!==group)continue;if(item.vapor){item.group.visible=false;}else if(item.osc)item.group.rotation.z=item.phase*.25;}
   }
   // Leave all animated gear surfaces out of the tile. They are shared sprites.
-  const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer,false,false,layout.fans,recess),.96);
+  const cv=bakeView(group,w,S,-S/2,layer===-1,dpr),blob=await artworkBlob(gradeDepth(cv,layer,false,false,layout.fans),.96);
   disposeBaked(group);if(layer===-1){for(const o of group.children){if(o.isMesh&&o.material!==wall&&o.material!==bolt&&o.material!==dark)o.material.dispose();}}return {blob,gears:layer===-1?[]:layout.gears,steam:layout.steam,lamps:layout.lamps,chains:layout.chains,sparks:layout.sparks,fans:layout.fans};
  }
  async function bakeSprite(spec,dpr){if(spec.kind==='fan'){const {canvas,side,pitch}=makeFanSprite(dpr);return {blob:await artworkBlob(gradeDepth(canvas,-2,false,true),.97),side,pitch};}const {canvas,side,pitch}=makeGearSprite(spec,dpr);return {blob:await artworkBlob(gradeDepth(canvas,spec.layer??2,spec.n===144,true),.99),side,pitch};}

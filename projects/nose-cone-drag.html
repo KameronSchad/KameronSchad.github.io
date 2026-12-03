@@ -11,7 +11,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../style.css?v=20"><link rel="stylesheet" href="../presentation.css?v=13">
-<script src="../preferences.js?v=1"></script><link rel="stylesheet" href="../preferences.css?v=1"><script src="../site.js?v=21" defer></script>
+<script src="../preferences.js?v=1"></script><link rel="stylesheet" href="../preferences.css?v=1"><script src="../site.js?v=22" defer></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module" src="../rocket-models.js?v=5"></script>
 <style>
   .portfolio-top{position:fixed;right:clamp(14px,2.3vw,32px);bottom:clamp(16px,2.8vw,32px);z-index:95;width:48px;height:48px;border-radius:50%;background:var(--accent);color:var(--bg);border:1px solid var(--stroke);box-shadow:0 8px 22px #0004;display:grid;place-items:center;font:700 25px/1 system-ui;cursor:pointer;transition:opacity .18s,transform .18s}.portfolio-top[hidden]{display:none}.portfolio-top:hover{transform:translateY(-3px)}.portfolio-top:focus-visible,.portfolio-enhanced button:focus-visible,.portfolio-enhanced input:focus-visible,.portfolio-enhanced select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -81,4 +81,4 @@ for(const section of document.querySelectorAll('[data-initial-mode]')){
  buttons.forEach((button,k)=>button.addEventListener('click',()=>{profile=k;buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===k)));render();}));speed?.addEventListener('input',render);
  const hover=e=>{const rect=svg.getBoundingClientRect(),v=(e.clientX-rect.left)*760/rect.width,k=Math.max(0,Math.min(bars?7:10,bars?Math.floor((v-L)/(R-L)*8):Math.round((v-L)/(R-L)*10)));focus(k);const box=svg.parentElement.getBoundingClientRect();tip.textContent=label(k);tip.hidden=false;tip.style.left=Math.max(4,Math.min(e.clientX-box.left+12,box.width-tip.offsetWidth-4))+'px';tip.style.top=Math.max(0,e.clientY-box.top-tip.offsetHeight-10)+'px';};
  svg.addEventListener('pointermove',hover);svg.addEventListener('pointerdown',hover);svg.addEventListener('pointerleave',()=>{tip.hidden=true;highlight.setAttribute('visibility','hidden');});svg.setAttribute('tabindex','0');svg.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();focus(Math.max(0,Math.min(bars?7:10,cursor+(e.key==='ArrowRight'?1:-1))));});render();
-}})();</script><script src="../rocket-point-cloud.js?v=4"></script></body></html>
+}})();</script><script src="../rocket-point-cloud.js?v=5"></script></body></html>

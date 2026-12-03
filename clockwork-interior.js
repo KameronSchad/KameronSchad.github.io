@@ -63,7 +63,7 @@ export function createClockwork(){
  function riserRoute(layer,i,W,offset,level){const {x,z,r}=riserSpec(layer,i,W),dx=(i%2===0?1:-1)*(layer===2?115:90)+Math.max(-28,Math.min(28,offset)),y1=-Math.max(75,Math.min(365,level)),y2=Math.max(-span+75,y1-185);return {x,z,r,branchX:x+dx,branchY:y1,points:[[x,0,z],[x,y1,z],[x+dx,y1,z],[x+dx,y2,z],[x,y2,z],[x,-span,z]]};}
  function seam(parent,x,y,z,r){for(const [offset,width,rad,mat] of [[0,r*.95,r*1.25,bronze],[-r*.48,r*.20,r*1.38,iron],[r*.48,r*.20,r*1.38,iron]]){const m=new T.Mesh(cylGeo,mat);m.scale.set(rad,width,rad);m.position.set(x,y+offset,z);parent.add(m);}}
  function plumb(parent,layer,i,W,offset,level,material){const p=riserRoute(layer,i,W,offset,level);tube(parent,p.points,p.r,material);seam(parent,p.x,0,p.z,p.r);return p;}
- function pressureTap(parent,p,r,phase){const x=p.branchX,y=p.branchY-70,z=p.z;const stem=Math.max(4,p.r*.43);tube(parent,[[x,y,z],[x,y,z+34]],stem,bronze);cylinder(parent,x,y,z+13,stem*1.5,8,iron);gauge(parent,x,y,z+43,r,phase);}
+ function pressureTap(parent,p,r,phase){const x=p.branchX,y=p.branchY-70,z=p.z;const stem=Math.max(4,p.r*.43);tube(parent,[[x,y,z],[x,y,z+40]],stem,bronze);cylinder(parent,x,y,z+13,stem*1.5,8,iron);gauge(parent,x,y,z+43,r,phase);}
  function relief(parent,p,seed){const x=p.branchX,y=p.branchY-125,z=p.z,r=Math.max(4,p.r*.36),side=x>0?-1:1;const xx=x+side*46;
   tube(parent,[[x,y,z],[xx,y,z],[xx,y+33,z+18],[xx,y+63,z+18]],r,bronze);
   const valve=new T.Mesh(cylGeo,iron);valve.position.set(xx,y+51,z+18);valve.scale.set(r*1.7,r*1.4,r*1.7);parent.add(valve);

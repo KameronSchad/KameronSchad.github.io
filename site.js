@@ -80,8 +80,14 @@
       show(0);setPause();start();
     }
   }
+  // Open supporting material before following a section deep link.
+  function revealAnchor(hash){if(!hash||hash==='#')return null;let id;try{id=decodeURIComponent(hash.slice(1));}catch{return null;}const target=document.getElementById(id);if(!target)return null;for(let parent=target.parentElement;parent;parent=parent.parentElement){if(parent.tagName==='DETAILS')parent.open=true;}return target;}
+  document.addEventListener('click',e=>{const a=e.target instanceof Element?e.target.closest('a[href^="#"]'):null;if(a)revealAnchor(a.hash);});
+  window.addEventListener('hashchange',()=>{const target=revealAnchor(location.hash);if(target)requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));});
+  document.addEventListener('toggle',e=>{if(e.target instanceof HTMLDetailsElement){document.dispatchEvent(new Event('portfolio:layout-change'));}},true);
+  const initialAnchor=revealAnchor(location.hash);if(initialAnchor)requestAnimationFrame(()=>initialAnchor.scrollIntoView({block:'start'}));
   const toc=[...document.querySelectorAll('.case-toc a[href^="#"]')];
-  if(toc.length&&'IntersectionObserver' in window){const tracked=toc.map(a=>({link:a,section:document.getElementById(a.hash.slice(1))})).filter(x=>x.section);let frame=0;const update=()=>{frame=0;let active=tracked[0];for(const x of tracked){if(x.section.getBoundingClientRect().top<=170)active=x;}for(const x of tracked){if(x===active)x.link.setAttribute('aria-current','location');else x.link.removeAttribute('aria-current');}};const onScroll=()=>{if(!frame)frame=requestAnimationFrame(update);};window.addEventListener('scroll',onScroll,{passive:true});update();}
+  if(toc.length&&'IntersectionObserver' in window){const tracked=toc.map(a=>({link:a,section:document.getElementById(a.hash.slice(1))})).filter(x=>x.section);let frame=0;const update=()=>{frame=0;let active=tracked[0];for(const x of tracked){if(x.section.getClientRects().length&&x.section.getBoundingClientRect().top<=170)active=x;}for(const x of tracked){if(x===active)x.link.setAttribute('aria-current','location');else x.link.removeAttribute('aria-current');}};const onScroll=()=>{if(!frame)frame=requestAnimationFrame(update);};window.addEventListener('scroll',onScroll,{passive:true});update();}
   const dialog=document.getElementById('lightbox');
   const links=[...document.querySelectorAll('[data-lightbox]')];
   const rotation=a=>{
@@ -210,10 +216,8 @@ body{font-size:15px;line-height:1.57}
   const scroll=()=>{const shown=window.scrollY>420;top.classList.toggle('is-visible',shown);top.setAttribute('aria-hidden',String(!shown));top.tabIndex=shown?0:-1;};window.addEventListener('scroll',scroll,{passive:true});scroll();top.addEventListener('click',()=>{const target=document.querySelector('h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}window.scrollTo({top:0,behavior:reduced()?'auto':'smooth'});});
   if(main.querySelector('.case-toc'))main.classList.add('has-side-toc');
 
-  // Mechanical easter egg is enabled by default; visitors can opt out.
-  if(document.documentElement.dataset.decorations==='off')return;
   // Hidden, reversible mechanical cutaway. Compact navigation links stay clean.
-  const screwTargets='.project-card,.contact-primary,.contact-card,.internship-copy,.case-summary-grid,.case-attribution,.skill-panel,.case-facts,.figure-note,.about-experience-callout,.experience-feature,.portfolio-enhanced,.rocket-morph,.method-card,.capability,.timeline-card,.technical-case,.snippet-card,.settings-panel,.claw-film,.outcome-section,.code-archive';
+  const screwTargets='.context-main,.project-card,.contact-primary,.contact-card,.internship-copy,.case-summary-grid,.case-attribution,.skill-panel,.case-facts,.figure-note,.about-experience-callout,.experience-feature,.portfolio-enhanced,.rocket-morph,.method-card,.capability,.timeline-card,.technical-case,.snippet-card,.settings-panel,.claw-film,.outcome-section,.code-archive';
 
   const dropped=new Set(),panels=new Map(),particles=new Set(),apertureCache=new Map();let restoreButton=null,revealStatus=null,chamber=null,chamberLoading=false,chamberFailed=false,debrisId=0;
   const screwIcon='<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8" fill="var(--screw-face)" stroke="var(--screw-rim)" stroke-width="1.15"/><path d="M8.6 5.1h2.8v3.5h3.5v2.8h-3.5v3.5H8.6v-3.5H5.1V8.6h3.5z" fill="var(--screw-slot)" stroke="var(--screw-slot)" stroke-width=".55" stroke-linejoin="round"/></svg>';
@@ -246,7 +250,7 @@ body{font-size:15px;line-height:1.57}
     revealStatus=document.createElement('p');revealStatus.className='mechanical-restore mechanical-reveal-status';revealStatus.setAttribute('role','status');revealStatus.hidden=true;document.body.append(revealStatus);
    }
    if(!chamber&&!chamberLoading&&!chamberFailed){
-    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=24',script?script.src:location.href);
+    chamberLoading=true;const script=document.querySelector('script[src*="site.js"]'),url=new URL('clockwork-compositor.js?v=25',script?script.src:location.href);
     import(url.href).then(m=>{chamber=m.createClockworkCompositor();requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork compositor unavailable',e);}).finally(()=>{chamberLoading=false;});
    }
   }

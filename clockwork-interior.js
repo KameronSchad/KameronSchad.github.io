@@ -383,6 +383,12 @@ export function createClockwork(options={}){
   if(!kind||!gears.length)return null;
   const R=random((worldSeed^Math.imul(index+8561,88117)^Math.imul(layer+29,41863))|0);
   if(kind==='belt'&&R()>=.23)return null;
+  // Special mechanisms share one sparse slot per eight document tiles.
+  if(kind!=='belt'){
+   const block=Math.floor(index/8),special=random((worldSeed^Math.imul(block+13921,59359)^0x5b1347)|0);
+   const slot=block*8+Math.floor(special()*8),selected=special()<.5?'escapement':'cylinder';
+   if(index!==slot||kind!==selected||special()>=.7)return null;
+  }
   const nominalScale=Math.min(kind==='belt'?1.05:1.13,Math.max(.64,w/1170))*(.90+R()*.17);
   const [nominalWidth,nominalHeight]=mechanismSize[kind];
   const margin=9,firstVariant=Math.floor(R()*beltVariantCount),firstGear=Math.floor(R()*gears.length);

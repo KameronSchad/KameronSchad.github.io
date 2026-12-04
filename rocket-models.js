@@ -86,5 +86,13 @@ function startViewer(){
   }).finally(()=>{viewerStarting=false;staticToggle.disabled= !viewerReady;});
 }
 if(touchFirst){staticToggle.checked=true;staticToggle.disabled=false;status.textContent='Static preview. Turn off Static preview to load interactive CAD.';showMode();}
-else{staticToggle.checked=false;startViewer();}
+else{
+ const disclosure=section.closest('details');
+ if(disclosure&&!disclosure.open){
+  staticToggle.checked=true;staticToggle.disabled=false;showMode();
+  status.textContent='Static preview. Open this section to load interactive CAD.';
+  const onOpen=()=>{if(!disclosure.open)return;disclosure.removeEventListener('toggle',onOpen);staticToggle.checked=false;startViewer();};
+  disclosure.addEventListener('toggle',onOpen);
+ }else{staticToggle.checked=false;startViewer();}
+}
 

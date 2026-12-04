@@ -31,10 +31,14 @@
     const sorter=document.querySelector('[data-project-sort]');
     const grid=document.getElementById('project-list');
     const countLabel=document.querySelector('[data-project-count]');
-    function filter(name){current=name;apply(name);const n=cards.filter(c=>!c.hidden).length;if(countLabel)countLabel.textContent=n+' '+(n===1?'project':'projects');}
+    const roleRanks={"aerospace":["nose-cone-drag","matlab-methods","helmet-mount","claw-machine"],"mechanical":["claw-machine","helmet-mount","client-device","adjustable-wrench","nose-cone-drag","scene-shop","garage-shelves","trebuchet"],"manufacturing":["scene-shop","claw-machine","garage-shelves","adjustable-wrench","client-device","helmet-mount","trebuchet"],"analysis":["nose-cone-drag","matlab-methods","helmet-mount","claw-machine","trebuchet"],"product":["helmet-mount","claw-machine","garage-shelves","client-device","scene-shop","adjustable-wrench"]};
+    const roleLabels={"role-aerospace":"Aerospace & propulsion: Aerodynamics, CFD, test data and hardware prototyping.","role-mechanical":"Mechanical design: CAD, assemblies, mechanisms, fits and failure investigation.","role-manufacturing":"Manufacturing & fabrication: Shop work, digital fabrication, assembly and tooling.","role-analysis":"Analysis & test: Numerical models, simulation and experimental results.","role-product":"Product & outdoor equipment: Practical products, user testing and iterative prototyping."};
+    const roleStatus=document.querySelector('[data-role-status]');
+    function reorder(){const mode=sorter?.value||'featured';const order=roleRanks[current.slice(5)]||[];const rank=c=>Number(c.dataset.rank);const relevance=c=>{const key=(c.getAttribute('href')||'').split('/').pop().replace('.html','');const n=order.indexOf(key);return n<0?999:n;};[...cards].sort((a,b)=>mode==='newest'?Number(b.dataset.year)-Number(a.dataset.year)||rank(a)-rank(b):mode==='oldest'?Number(a.dataset.year)-Number(b.dataset.year)||rank(a)-rank(b):current.startsWith('role-')?relevance(a)-relevance(b)||rank(a)-rank(b):rank(a)-rank(b)).forEach(c=>grid?.appendChild(c));}
+    function filter(name){current=name;apply(name);reorder();const n=cards.filter(c=>!c.hidden).length;if(countLabel)countLabel.textContent=n+' '+(n===1?'project':'projects');if(roleStatus){roleStatus.textContent=(roleLabels[name]?roleLabels[name]+' ':'Showing ')+n+' matching '+(n===1?'project.':'projects.');}}
     buttons.forEach(b=>b.addEventListener('click',()=>{filter(b.dataset.filter);history.replaceState(null,'',b.dataset.filter==='all'?location.pathname:location.pathname+'#'+b.dataset.filter);}));
     function fromHash(){const name=location.hash.slice(1);filter(buttons.some(b=>b.dataset.filter===name)?name:'all');}
-    sorter?.addEventListener('change',()=>{const mode=sorter.value;const sorted=[...cards].sort((a,b)=>{const rank=Number(a.dataset.rank)-Number(b.dataset.rank);return mode==='featured'?rank:(mode==='newest'?Number(b.dataset.year)-Number(a.dataset.year):Number(a.dataset.year)-Number(b.dataset.year))||rank;});sorted.forEach(c=>grid?.appendChild(c));filter(current);});
+    sorter?.addEventListener('change',()=>filter(current));
     search?.addEventListener('input',()=>filter(current));
     fromHash();window.addEventListener('hashchange',fromHash);
   }

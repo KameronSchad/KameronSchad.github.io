@@ -13,7 +13,7 @@ function sync(){clear();if(!canPlay()){current().pause();return;}if(current().en
 function show(next,user){clear();epoch++;current().pause();index=(next+slides.length)%slides.length;failed=false;
 slides.forEach((s,i)=>{s.hidden=i!==index;s.classList.toggle('is-active',i===index);tabs[i].setAttribute('aria-pressed',String(i===index));});
 hover=hoverCapable&&current().matches(':hover');
-const v=current();if(v.readyState>0)v.currentTime=0;else v.load();manual=!!user&&!auto;sync();}
+const v=current();if(v.readyState>0)v.currentTime=0;else v.load();manual=false;sync();}
 videos.forEach((v,i)=>{v.addEventListener('ended',()=>{if(i!==index)return;manual=false;schedule();});v.addEventListener('error',()=>{if(i!==index)return;failed=true;manual=false;schedule();});slides[i].querySelector('[data-showcase-replay]').addEventListener('click',()=>{clear();epoch++;failed=false;if(v.error)v.load();else v.currentTime=0;manual=!auto;sync();});});
 tabs.forEach((b,i)=>b.addEventListener('click',()=>show(i,true)));
 root.querySelector('[data-showcase-prev]').addEventListener('click',()=>show(index-1,true));root.querySelector('[data-showcase-next]').addEventListener('click',()=>show(index+1,true));
@@ -22,6 +22,7 @@ if(hoverCapable){videos.forEach((v,i)=>{v.addEventListener('pointerenter',()=>{i
 root.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible')){focused=true;clear();}});
 root.addEventListener('focusout',e=>{if(!root.contains(e.relatedTarget)){focused=false;if(current().ended||failed)schedule();}});
 document.addEventListener('visibilitychange',sync);
+const motionQuery=matchMedia('(prefers-reduced-motion: reduce)');const stopReduced=()=>{if(document.documentElement.dataset.motion==='reduce'||motionQuery.matches){auto=false;manual=false;updateToggle();sync();}};motionQuery.addEventListener?.('change',stopReduced);new MutationObserver(stopReduced).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
 if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);if(hoverCapable)hover=current().matches(':hover');sync();},{threshold:.2});observer.observe(root);}else{visible=true;sync();}
 updateToggle();
 })();

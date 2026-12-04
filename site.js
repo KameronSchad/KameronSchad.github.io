@@ -49,6 +49,8 @@
   // Compact, progressively enhanced role chooser. Without JS all role narratives remain visible.
   const roleExplorer=document.querySelector('.role-explorer');
   if(roleExplorer){const roleButtons=[...roleExplorer.querySelectorAll('[data-home-role]')],rolePanels=[...roleExplorer.querySelectorAll('[data-home-panel]')];const selectRole=key=>{roleButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.homeRole===key)));rolePanels.forEach(x=>x.hidden=x.dataset.homePanel!==key);};roleButtons.forEach(b=>b.addEventListener('click',()=>selectRole(b.dataset.homeRole)));selectRole(roleButtons[0].dataset.homeRole);}
+  const catalog=document.querySelector('[data-catalog-src]');
+  if(catalog){const disclosure=catalog.closest('details');let started=false;const load=()=>{if(started)return;started=true;const script=document.createElement('script');script.src=catalog.dataset.catalogSrc;script.onerror=()=>{started=false;catalog.textContent='Catalog unavailable. See the operator’s manual.';};document.head.append(script);};if(!disclosure||disclosure.open)load();else disclosure.addEventListener('toggle',()=>{if(disclosure.open)load();});}
   function loadDrawingPdfs(root){root.querySelectorAll('object[data-deferred-pdf]').forEach(o=>{if(!o.closest('details')||o.closest('details').open){o.data=o.dataset.deferredPdf;o.removeAttribute('data-deferred-pdf');}});}
   document.addEventListener('toggle',e=>{if(e.target instanceof HTMLDetailsElement&&e.target.open)loadDrawingPdfs(e.target);},true);loadDrawingPdfs(document);
   const copyEmail=document.querySelector('[data-copy-email]');if(copyEmail)copyEmail.addEventListener('click',async()=>{const status=document.querySelector('[data-copy-status]');try{await navigator.clipboard.writeText('kameronschad6@gmail.com');if(status)status.textContent='Email address copied.';}catch{if(status)status.textContent='Copy unavailable. Email: kameronschad6@gmail.com';}});
@@ -143,12 +145,12 @@
       prev.hidden=next.hidden=group.length<2;
       resize();
     };
-    links.forEach(a=>a.addEventListener('click',e=>{
+    document.addEventListener('click',e=>{const a=e.target instanceof Element?e.target.closest('[data-lightbox]'):null;if(!a)return;
       e.preventDefault();origin=a;
       const gallery=a.closest('.cad-gallery,.life-gallery,.image-gallery,.gallery,[data-gallery]');
       group=gallery?[...gallery.querySelectorAll('[data-lightbox]')]:[a];
       dialog.showModal();show(group.indexOf(a));
-    }));
+    });
     prev.addEventListener('click',()=>show(index-1));
     next.addEventListener('click',()=>show(index+1));
     dialog.addEventListener('keydown',e=>{if(group.length<2)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(index+(e.key==='ArrowLeft'?-1:1));}});

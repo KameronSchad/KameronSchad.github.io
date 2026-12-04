@@ -88,7 +88,7 @@
     }
   }
   // Open supporting material before following a section deep link.
-  function revealAnchor(hash){if(!hash||hash==='#')return null;let id;try{id=decodeURIComponent(hash.slice(1));}catch{return null;}const target=document.getElementById(id);if(!target)return null;for(let parent=target.parentElement;parent;parent=parent.parentElement){if(parent.tagName==='DETAILS')parent.open=true;}return target;}
+  function revealAnchor(hash){if(!hash||hash==='#')return null;let id;try{id=decodeURIComponent(hash.slice(1));}catch{return null;}const target=document.getElementById(id);if(!target)return null;if(target.tagName==='DETAILS')target.open=true;for(let parent=target.parentElement;parent;parent=parent.parentElement){if(parent.tagName==='DETAILS')parent.open=true;}return target;}
   document.addEventListener('click',e=>{const a=e.target instanceof Element?e.target.closest('a[href^="#"]'):null;if(a)revealAnchor(a.hash);});
   window.addEventListener('hashchange',()=>{const target=revealAnchor(location.hash);if(target)requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));});
   document.addEventListener('toggle',e=>{if(e.target instanceof HTMLDetailsElement){document.dispatchEvent(new Event('portfolio:layout-change'));}},true);
@@ -98,6 +98,7 @@
   const dialog=document.getElementById('lightbox');
   const links=[...document.querySelectorAll('[data-lightbox]')];
   const rotation=a=>{
+    if(a.hasAttribute('data-full-turn'))return Number(a.dataset.fullTurn)||0;
     const file=new URL(a.href,location.href).pathname.split('/').pop();
     return ({'claw-build-bracket.jpg':90,'claw-build-mechanism.jpg':180,'claw-iteration-02.jpg':90,'claw-iteration-04.jpg':180})[file]||0;
   };

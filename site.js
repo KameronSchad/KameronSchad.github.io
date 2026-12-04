@@ -31,7 +31,7 @@
     const sorter=document.querySelector('[data-project-sort]');
     const grid=document.getElementById('project-list');
     const countLabel=document.querySelector('[data-project-count]');
-    const roleRanks={"aerospace":["nose-cone-drag","matlab-methods","helmet-mount","claw-machine"],"mechanical":["claw-machine","helmet-mount","client-device","adjustable-wrench","nose-cone-drag","scene-shop","garage-shelves","trebuchet"],"manufacturing":["scene-shop","claw-machine","garage-shelves","adjustable-wrench","client-device","helmet-mount","trebuchet"],"analysis":["nose-cone-drag","matlab-methods","helmet-mount","claw-machine","trebuchet"],"product":["helmet-mount","claw-machine","garage-shelves","client-device","scene-shop","adjustable-wrench"]};
+    const roleRanks={"aerospace":["nose-cone-drag","matlab-methods","helmet-mount","claw-machine"],"mechanical":["claw-machine","helmet-mount","client-device","adjustable-wrench","nose-cone-drag","scene-shop","garage-shelves","trebuchet"],"manufacturing":["scene-shop","materials-testing","claw-machine","garage-shelves","adjustable-wrench","client-device","helmet-mount","trebuchet"],"analysis":["nose-cone-drag","materials-testing","matlab-methods","helmet-mount","claw-machine","trebuchet"],"product":["helmet-mount","claw-machine","garage-shelves","client-device","scene-shop","adjustable-wrench"]};
     const roleLabels={"role-aerospace":"Aerospace & propulsion: Aerodynamics, CFD, test data and hardware prototyping.","role-mechanical":"Mechanical design: CAD, assemblies, mechanisms, fits and failure investigation.","role-manufacturing":"Manufacturing & fabrication: Shop work, digital fabrication, assembly and tooling.","role-analysis":"Analysis & test: Numerical models, simulation and experimental results.","role-product":"Product & outdoor equipment: Practical products, user testing and iterative prototyping."};
     const roleStatus=document.querySelector('[data-role-status]');
     function dateCompare(a,b,direction){const ay=Number(a.dataset.year),by=Number(b.dataset.year);if(ay!==by)return direction*(ay-by);const ap=Number(a.dataset.period||0),bp=Number(b.dataset.period||0);if(!ap||!bp)return ap?-1:bp?1:0;return direction*(ap-bp);}
@@ -46,6 +46,11 @@
     search?.addEventListener('input',()=>filter(current));
     fromHash();window.addEventListener('hashchange',fromHash);
   }
+  // Compact, progressively enhanced role chooser. Without JS all role narratives remain visible.
+  const roleExplorer=document.querySelector('.role-explorer');
+  if(roleExplorer){const roleButtons=[...roleExplorer.querySelectorAll('[data-home-role]')],rolePanels=[...roleExplorer.querySelectorAll('[data-home-panel]')];const selectRole=key=>{roleButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.homeRole===key)));rolePanels.forEach(x=>x.hidden=x.dataset.homePanel!==key);};roleButtons.forEach(b=>b.addEventListener('click',()=>selectRole(b.dataset.homeRole)));selectRole(roleButtons[0].dataset.homeRole);}
+  function loadDrawingPdfs(root){root.querySelectorAll('object[data-deferred-pdf]').forEach(o=>{if(!o.closest('details')||o.closest('details').open){o.data=o.dataset.deferredPdf;o.removeAttribute('data-deferred-pdf');}});}
+  document.addEventListener('toggle',e=>{if(e.target instanceof HTMLDetailsElement&&e.target.open)loadDrawingPdfs(e.target);},true);loadDrawingPdfs(document);
   const copyEmail=document.querySelector('[data-copy-email]');if(copyEmail)copyEmail.addEventListener('click',async()=>{const status=document.querySelector('[data-copy-status]');try{await navigator.clipboard.writeText('kameronschad6@gmail.com');if(status)status.textContent='Email address copied.';}catch{if(status)status.textContent='Copy unavailable. Email: kameronschad6@gmail.com';}});
   const carousel=document.querySelector('[data-carousel]');
   if(carousel){

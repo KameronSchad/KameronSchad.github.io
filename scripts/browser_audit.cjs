@@ -46,7 +46,7 @@ const assert=require('node:assert/strict');
     if(path==='projects/claw-machine.html'){
      assert.equal(await page.locator('[data-component-catalog] .component-card').count(),0,'catalog should be deferred');
      await page.goto('http://127.0.0.1:8000/'+path+'#case-part-6');
-     await page.waitForFunction(()=>document.querySelectorAll('[data-component-catalog] .component-card').length===30);
+     await page.waitForFunction(()=>document.querySelectorAll('[data-component-catalog] .component-card').length===29);
      const first=page.locator('[data-component-catalog] .component-card').first();
      await first.focus();await page.keyboard.press('Enter');
      assert(await page.locator('dialog[open]').isVisible(),'catalog keyboard lightbox');

@@ -1,0 +1,35 @@
+name: Portfolio regression checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/audit_site.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check site.js && node --check preferences.js && node --check claw-film.js
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Browser checks
+        run: |
+          python -m http.server 8000 > /tmp/portfolio-server.log 2>&1 &
+          sleep 2
+          node scripts/browser_audit.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portfolio-browser-screenshots
+          path: audit-screenshots/
+          retention-days: 7

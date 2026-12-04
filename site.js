@@ -75,10 +75,14 @@
   if(toc.length&&'IntersectionObserver' in window){const tracked=toc.map(a=>({link:a,section:document.getElementById(a.hash.slice(1))})).filter(x=>x.section);let frame=0;const update=()=>{frame=0;let active=tracked[0];for(const x of tracked){if(x.section.getBoundingClientRect().top<=170)active=x;}for(const x of tracked){if(x===active)x.link.setAttribute('aria-current','location');else x.link.removeAttribute('aria-current');}};const onScroll=()=>{if(!frame)frame=requestAnimationFrame(update);};window.addEventListener('scroll',onScroll,{passive:true});update();}
   const dialog=document.getElementById('lightbox');
   const links=[...document.querySelectorAll('[data-lightbox]')];
-  const rotation=a=>a.href.endsWith('/claw-build-bracket.jpg')?90:a.href.endsWith('/claw-build-mechanism.jpg')?-90:0;
+  const rotation=a=>{
+    const file=new URL(a.href,location.href).pathname.split('/').pop();
+    return ({'claw-build-bracket.jpg':90,'claw-build-mechanism.jpg':180,'claw-iteration-02.jpg':90,'claw-iteration-04.jpg':180})[file]||0;
+  };
   const fit=(img,w,h,angle)=>{
     if(!img.naturalWidth||!w||!h)return;
-    const scale=Math.min(h/img.naturalWidth,w/img.naturalHeight);
+    const quarterTurn=Math.abs(angle)%180===90;
+    const scale=Math.min(w/(quarterTurn?img.naturalHeight:img.naturalWidth),h/(quarterTurn?img.naturalWidth:img.naturalHeight));
     img.style.width=img.naturalWidth*scale+'px';
     img.style.height=img.naturalHeight*scale+'px';
     img.style.maxWidth='none';img.style.maxHeight='none';
@@ -86,7 +90,8 @@
   };
   for(const a of links){
     const angle=rotation(a),img=a.querySelector('img');
-    if(!angle||!img)continue;
+    if(!angle||!img||a.dataset.previewOriented==='true')continue;
+    if(Math.abs(angle)%180===0){img.style.transform='rotate('+angle+'deg)';continue;}
     a.style.overflow='hidden';a.style.position='relative';
     img.style.flexShrink='0';
     const resize=()=>fit(img,a.clientWidth,a.clientHeight,angle);
@@ -106,7 +111,7 @@
     const makeArrow=(name,label,glyph)=>{const b=document.createElement('button');b.type='button';b.className='gallery-arrow gallery-'+name;b.setAttribute('aria-label',label);b.textContent=glyph;dialog.append(b);return b;};
     const prev=makeArrow('prev','Previous image','‹'),next=makeArrow('next','Next image','›');
     let origin,group=[],index=0;
-    const resize=()=>{const angle=rotation(group[index]);photo.removeAttribute('style');if(angle)fit(photo,stage.clientWidth,stage.clientHeight,angle);};
+    const resize=()=>{if(!group.length)return;const angle=rotation(group[index]);photo.removeAttribute('style');if(angle)fit(photo,stage.clientWidth,stage.clientHeight,angle);};
     photo.addEventListener('load',resize);
     if('ResizeObserver' in window)new ResizeObserver(()=>{if(dialog.open&&group.length)resize();}).observe(stage);
     const show=i=>{

@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check site.js && node --check preferences.js && node --check claw-film.js
-      - run: npm install --no-save --no-package-lock playwright
+      - run: npm install --no-save --no-package-lock playwright axe-core
       - run: npx playwright install --with-deps chromium
       - name: Browser checks
         run: |

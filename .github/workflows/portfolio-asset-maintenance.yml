@@ -1,0 +1,35 @@
+name: Portfolio asset maintenance
+on:
+  push:
+    branches: [main]
+    paths: [scripts/maintain_assets.py, .github/workflows/portfolio-asset-maintenance.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libimage-exiftool-perl ffmpeg libcairo2
+      - run: pip install Pillow pikepdf cairosvg requests
+      - run: python scripts/maintain_assets.py && python scripts/audit_site.py
+      - run: python scripts/check_public_documents.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maintenance-report
+          path: |
+            maintenance-report.json
+            document-access.json
+      - name: Stage sanitized and optimized assets for review
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets '*.html' projects
+          git diff --cached --quiet || git commit -m "Optimize inline image previews and sanitize public asset metadata"
+          git push origin HEAD:refs/heads/asset-maintenance-${{ github.run_id }}

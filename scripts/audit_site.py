@@ -17,7 +17,7 @@ class Page(HTMLParser):
             self.ids.add(a["id"])
         if tag=="img" and "alt" not in a: self.errors.append("missing alt")
         if tag in ("a","img","link","script","source","video","object","iframe"):
-            for key in ("href","src","poster","data","data-deferred-pdf"):
+            for key in ("href","src","poster","data","data-deferred-pdf","data-catalog-src"):
                 if a.get(key): self.links.append(a[key])
 pages={p.resolve():Page(p) for p in [*ROOT.glob("*.html"),*(ROOT/"projects").glob("*.html")]}
 errors=[]; count=0

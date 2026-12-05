@@ -1,0 +1,191 @@
+// The model is baked from the April 30 SolidWorks assembly in its saved part placements.
+const vertex = `
+  attribute vec3 position, normal;
+  uniform vec3 right, up, eye, center, travel;
+  uniform vec2 scale, pan;
+  varying vec3 surface;
+  void main() {
+    vec3 p = position + travel - center;
+    gl_Position = vec4(dot(p,right)*scale.x + pan.x, dot(p,up)*scale.y + pan.y, -dot(p,eye)*.12, 1.);
+    surface = vec3(dot(normal,right),dot(normal,up),dot(normal,eye));
+  }`;
+const fragment = `
+  precision mediump float;
+  varying vec3 surface;
+  uniform vec4 color;
+  uniform float picking;
+  void main() {
+    if (picking > .5) { gl_FragColor = color; return; }
+    vec3 n = normalize(surface);
+    if (n.z < 0.) n = -n;
+    float key = max(dot(n,normalize(vec3(-.45,.72,.7))),0.);
+    float rim = pow(1.-abs(n.z),3.);
+    gl_FragColor = vec4(color.rgb*(.63+.43*key)+vec3(.055,.069,.073)*rim,color.a);
+  }`;
+const groups = ['frame','cranks','gantry','winch','claw'];
+// Offsets are in normalized model space. The side cranks move out along their shafts.
+const separation={
+  'cranks-right':[.52,0,0],'cranks-left':[-.52,0,0],gantry:[0,.62,0],truck:[0,.62,0],
+  winch:[.38,.85,.16],claw:[0,-.20,.30],'plexiglass-1':[0,0,.42],'plexiglass-2':[.42,0,0],
+  'plexiglass-3':[0,0,-.42],'plexiglass-4':[-.42,0,0],'plexiglass top-1':[0,1.26,0]
+};
+const home = {yaw:.62, pitch:.31, zoom:1, center:[0,0,0]};
+const views = {
+  frame: home,
+  gantry:{yaw:.48,pitch:.7,zoom:1.34,center:[0,.63,.02]},
+  cranks:{yaw:1.12,pitch:.26,zoom:1.95,center:[.92,-.6,.14]},
+  winch:{yaw:.74,pitch:.38,zoom:3.0,center:[.12,.78,.12]},
+  claw:{yaw:.19,pitch:.12,zoom:3.15,center:[.11,.16,.17]}
+};
+const blend=(a,b,t)=>a+(b-a)*t;
+const smooth=t=>t*t*(3-2*t);
+function between(a,b,t) {
+  const arc=Math.atan2(Math.sin(b.yaw-a.yaw),Math.cos(b.yaw-a.yaw));
+  return {yaw:a.yaw+arc*t,pitch:blend(a.pitch,b.pitch,t),zoom:blend(a.zoom,b.zoom,t),
+    center:a.center.map((x,i)=>blend(x,b.center[i],t))};
+}
+
+function upload(gl,buffer) {
+  const data=new DataView(buffer);
+  if(data.getUint32(0,true)!==0x46546c67) throw Error('Invalid model');
+  const jsonSize=data.getUint32(12,true);
+  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,jsonSize)));
+  const bin=28+jsonSize;
+  const buffers=doc.bufferViews.map(v=>{
+    const b=gl.createBuffer(); gl.bindBuffer(v.target,b);
+    gl.bufferData(v.target,new Uint8Array(buffer,bin+v.byteOffset,v.byteLength),gl.STATIC_DRAW);
+    return b;
+  });
+  return doc.meshes.flatMap(mesh=>mesh.primitives.map(p=>{
+    const attr=id=>{const a=doc.accessors[id];return {buffer:buffers[a.bufferView],count:a.count,type:a.componentType,normalized:!!a.normalized,stride:doc.bufferViews[a.bufferView].byteStride||0};};
+    const pos=doc.accessors[p.attributes.POSITION];
+    const mat=doc.materials[p.material].pbrMetallicRoughness.baseColorFactor;
+    const group=mesh.name.startsWith('cranks-')?'cranks':mesh.name==='truck'?'gantry':mesh.name;
+    return {group,offset:separation[mesh.name]||[0,0,0],truck:mesh.name==='truck',position:attr(p.attributes.POSITION),normal:attr(p.attributes.NORMAL),
+      index:attr(p.indices),rgb:mat.slice(0,3).map(v=>Math.pow(v,1/2.2)),alpha:mat[3],
+      middle:pos.min.map((v,i)=>(v+pos.max[i])/2)};
+  }));
+}
+
+export async function createAssembly(canvas,url,onPick,reduced) {
+  const response=await fetch(url);
+  if(!response.ok) throw Error('Assembly download failed');
+  const bytes=await response.arrayBuffer();
+  // Also accept hosts that transparently serve an already-decoded gzip resource.
+  const packed=new Uint8Array(bytes)[0]===0x1f;
+  const model=packed?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():bytes;
+  const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false});
+  if(!gl) throw Error('WebGL unavailable');
+  let meshes,program,u,attrs;
+  function setup(){
+    program=gl.createProgram();
+    for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+      const s=gl.createShader(type); gl.shaderSource(s,source); gl.compileShader(s);
+      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error('Viewer shader failed');
+      gl.attachShader(program,s); gl.deleteShader(s);
+    }
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error('Viewer program failed');
+    gl.useProgram(program);
+    u=Object.fromEntries(['right','up','eye','center','scale','pan','color','picking','travel'].map(k=>[k,gl.getUniformLocation(program,k)]));
+    attrs=['position','normal'].map(k=>gl.getAttribLocation(program,k));
+    attrs.forEach(a=>gl.enableVertexAttribArray(a));
+    meshes=upload(gl,model);
+    gl.enable(gl.DEPTH_TEST);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearColor(0,0,0,0);
+  }
+  setup();
+  let current=home,selection='frame',cut=0,tween=null,raf=0,drag=null,visible=true,gantryX=0,gantryZ=0,exploded=0;
+  function draw(pick=false){
+    if(gl.isContextLost()||!canvas.clientWidth)return;
+    const dpr=Math.min(window.devicePixelRatio||1,1.75);
+    const w=Math.round(canvas.clientWidth*dpr),h=Math.round(canvas.clientHeight*dpr);
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    gl.viewport(0,0,w,h);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const camera=between(current,{yaw:0,pitch:Math.PI/2,zoom:1,center:[0,0,0]},cut);
+    const cp=Math.cos(camera.pitch),sp=Math.sin(camera.pitch),cy=Math.cos(camera.yaw),sy=Math.sin(camera.yaw);
+    const eye=[sy*cp,sp,cy*cp];
+    gl.uniform3fv(u.right,[cy,0,-sy]);gl.uniform3fv(u.up,[-sy*sp,cp,-cy*sp]);gl.uniform3fv(u.eye,eye);
+    const spread=exploded*(1-cut);
+    const focusOffset=separation[selection==='cranks'?'cranks-right':selection]||[0,.36,0];
+    gl.uniform3fv(u.center,camera.center.map((v,i)=>v+focusOffset[i]*spread));
+    const fit=camera.zoom/(1+.50*spread);
+    // At the end of the cut the top rails fill the same window as the schematic's rails.
+    gl.uniform2f(u.scale,blend(.49*fit,.95,cut),blend(.49*fit*w/h,.90,cut));
+    gl.uniform2f(u.pan,0,blend(0,.073,cut));gl.uniform1f(u.picking,pick?1:0);
+    const solid=meshes.filter(m=>m.alpha===1);
+    const depth=m=>m.middle.reduce((sum,v,i)=>sum+v*eye[i],0);
+    const panes=meshes.filter(m=>m.alpha<1).sort((a,b)=>depth(a)-depth(b));
+    gl.disable(gl.BLEND);
+    function part(m){
+      const id=groups.indexOf(m.group);
+      const onCarriage=m.truck||m.group==='winch'||m.group==='claw';
+      gl.uniform3f(u.travel,m.offset[0]*spread+(onCarriage?gantryX*cut:0),
+        m.offset[1]*spread,m.offset[2]*spread+(onCarriage||m.group==='gantry'?gantryZ*cut:0));
+      const shade=selection==='frame'||selection===m.group?1:.83;
+      if(pick)gl.uniform4f(u.color,(id+1)/255,0,0,1);
+      else{
+        const glassOpacity=selection==='frame'?.52:.12;
+        const alpha=m.alpha===1?1:m.alpha*glassOpacity*(1-cut);
+        gl.uniform4f(u.color,...m.rgb.map(c=>c*shade),alpha);
+      }
+      for(const [i,key] of ['position','normal'].entries()){
+        const a=m[key];gl.bindBuffer(gl.ARRAY_BUFFER,a.buffer);gl.vertexAttribPointer(attrs[i],3,a.type,a.normalized,a.stride,0);
+      }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.index.buffer);gl.drawElements(gl.TRIANGLES,m.index.count,m.index.type,0);
+    }
+    solid.forEach(part);
+    if(!pick && cut<1){gl.enable(gl.BLEND);gl.depthMask(false);panes.forEach(part);gl.depthMask(true);gl.disable(gl.BLEND);}
+  }
+  function frame(time){
+    raf=0;if(!visible||document.hidden)return;
+    if(tween){
+      const t=Math.min(1,(time-tween.start)/330);
+      current=between(tween.from,tween.to,smooth(t));
+      if(t===1)tween=null;
+    }
+    draw();if(tween)schedule();
+  }
+  function schedule(){if(!raf&&visible&&!document.hidden)raf=requestAnimationFrame(frame);}
+  const resize=new ResizeObserver(schedule);resize.observe(canvas);
+  function focus(part){
+    selection=part;
+    if(reduced()){current=views[part];tween=null;}
+    else tween={from:current,to:views[part],start:performance.now()};
+    schedule();
+  }
+  function orbit(x,y){tween=null;current={...current,yaw:current.yaw+x,pitch:Math.min(1.53,Math.max(-.7,current.pitch+y))};schedule();}
+  canvas.addEventListener('keydown',e=>{
+    const delta={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]}[e.key];
+    if(delta){e.preventDefault();orbit(...delta);}
+    if(e.key==='Home'){e.preventDefault();onPick('frame');}
+  });
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary)return;
+    drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(!drag||!e.isPrimary)return;
+    if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;
+    if(drag.moved){orbit((drag.x-e.clientX)*.009,(e.clientY-drag.y)*.008);drag.x=e.clientX;drag.y=e.clientY;}
+  });
+  canvas.addEventListener('pointerup',e=>{
+    if(!drag||!e.isPrimary)return;
+    if(!drag.moved){
+      draw(true);const box=canvas.getBoundingClientRect(),pixel=new Uint8Array(4);
+      gl.readPixels(Math.floor((e.clientX-box.left)*canvas.width/box.width),canvas.height-1-Math.floor((e.clientY-box.top)*canvas.height/box.height),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+      draw();if(groups[pixel[0]-1])onPick(groups[pixel[0]-1]);
+    }
+    drag=null;
+  });
+  for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{drag=null;});
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();canvas.hidden=true;});
+  canvas.addEventListener('webglcontextrestored',()=>{setup();canvas.hidden=false;schedule();});
+  document.addEventListener('visibilitychange',schedule);
+  return {focus,setExploded(value){exploded=value;schedule();},registerCarriage(x,y){
+    // Convert the saved schematic carriage (560 × 430) into the top camera's model units.
+    gantryX=(x/280-1)/.95-(381.8-329.5)/360;
+    gantryZ=(y/215-1+.073)/.90-(-304.7+332.16)/360;
+  },setVisible(value){if(value===visible)return;visible=value;if(value)schedule();},setCut(value){if(value===cut)return;cut=value;schedule();}};
+}

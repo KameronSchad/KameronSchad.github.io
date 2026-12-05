@@ -41,3 +41,30 @@
 
 .assembly-spread {display:grid;grid-template-columns:auto minmax(60px,1fr);gap:12px;align-items:center;margin-top:.4rem}
 .assembly-spread input {min-width:0;margin:0}
+.machine-explorer .assembly-spec {display:grid;align-content:start;gap:.5rem}
+.machine-explorer .assembly-spec h4 {margin:.15rem 0 0;font-size:1.08rem;color:var(--ink)}
+.machine-explorer .assembly-spec p {margin:0}
+.component-photo {display:block;overflow:hidden;border:1px solid var(--stroke);border-radius:7px;background:var(--bg2);cursor:zoom-in}
+.machine-explorer .assembly-spec img {float:none;margin:0;display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:0}
+.machine-explorer [data-part-info=claw] img,.machine-explorer [data-part-info=cranks] img {object-fit:contain;background:#17242b}
+.machine-explorer .assembly-spread {display:grid;grid-template-columns:auto minmax(40px,1fr);gap:1rem;border-top:1px solid var(--stroke);padding:.75rem 0 .25rem;margin:0}
+.assembly-spread input {width:100%;accent-color:var(--accent)}
+.machine-explorer .assembly-spread button {min-width:8rem;font-weight:650}
+.assembly-labels,.machine-explorer .assembly-labels svg {position:absolute;inset:0;width:100%;height:100%;margin:0;max-width:none;pointer-events:none}
+.assembly-labels path {fill:none;stroke:#aec2c9;stroke-width:1;vector-effect:non-scaling-stroke}
+.assembly-labels circle {fill:#84d8cb;stroke:#162936;stroke-width:1;vector-effect:non-scaling-stroke}
+.machine-explorer .assembly-labels button,.machine-explorer .whole-machine {position:absolute;z-index:1;pointer-events:auto;padding:.27rem .47rem;border:1px solid #627881;border-radius:5px;background:#142430;color:#e1eeef;font-size:clamp(.62rem,.85vw,.77rem);font-weight:650;line-height:1.3}
+.machine-explorer .assembly-labels button {transform:translateY(-50%)}
+.callout-left {left:10px}.callout-right {right:10px}
+.machine-explorer .whole-machine {top:.6rem;left:.6rem}
+.machine-explorer .assembly-labels button:is(:hover,:focus-visible),.machine-explorer .whole-machine:is(:hover,:focus-visible) {border-color:#8ae5d5;color:#a3eadf}
+.explorer-stage {container-type:inline-size}
+@container(max-width:529px){.assembly-labels{display:none}}
+@media(max-width:760px){.machine-explorer .assembly-spec img{max-height:310px}.machine-explorer .assembly-spec{display:grid}.machine-explorer .explorer-panel{gap:.55rem}}
+:root[data-theme=light] .machine-explorer .assembly-labels button,:root[data-theme=light] .machine-explorer .whole-machine {color:#173c49!important;background:#f5fbfa!important;border-color:#6a8c95}
+
+@media(min-width:761px){
+  .machine-explorer .explorer-stage {grid-area:1/1}
+  .machine-explorer .explorer-controls {grid-area:1/2}
+  .machine-explorer .assembly-spread {grid-area:2/1/3/3}
+}

@@ -1,4 +1,5 @@
-// The model is baked from the April 30 SolidWorks assembly in its saved part placements.
+import {createStrings} from './claw-routing.js';
+// The model is baked from the April 30 SolidWorks assembly in its assembly frame. The gripper is posed to match the built machine.
 const vertex = `
   attribute vec3 position, normal;
   uniform vec3 right, up, eye, center, travel;
@@ -22,20 +23,24 @@ const fragment = `
     float rim = pow(1.-abs(n.z),3.);
     gl_FragColor = vec4(color.rgb*(.63+.43*key)+vec3(.055,.069,.073)*rim,color.a);
   }`;
-const groups = ['frame','cranks','gantry','winch','claw'];
+const groups = ['frame','cranks','gantry','winch','claw','enclosure','base','tension'];
 // Offsets are in normalized model space. The side cranks move out along their shafts.
 const separation={
+  'tension-right':[.20,0,0],'tension-left':[-.20,0,0],base:[0,0,0],frame:[0,0,0],
   'cranks-right':[.52,0,0],'cranks-left':[-.52,0,0],gantry:[0,.62,0],truck:[0,.62,0],
   winch:[.38,.85,.16],claw:[0,-.20,.30],'plexiglass-1':[0,0,.42],'plexiglass-2':[.42,0,0],
   'plexiglass-3':[0,0,-.42],'plexiglass-4':[-.42,0,0],'plexiglass top-1':[0,1.26,0]
 };
 const home = {yaw:.62, pitch:.31, zoom:1, center:[0,0,0]};
 const views = {
-  frame: home,
+  overview:home,frame:{yaw:.54,pitch:.23,zoom:1.06,center:[0,.12,0]},
+  enclosure:{yaw:.58,pitch:.39,zoom:.97,center:[0,.15,0]},
+  base:{yaw:.41,pitch:.50,zoom:1.35,center:[0,-.72,.13]},
+  tension:{yaw:1.46,pitch:.86,zoom:2.25,center:[.78,-.8,-.33]},
   gantry:{yaw:.48,pitch:.7,zoom:1.34,center:[0,.63,.02]},
   cranks:{yaw:1.12,pitch:.26,zoom:1.95,center:[.92,-.6,.14]},
   winch:{yaw:.74,pitch:.38,zoom:3.0,center:[.12,.78,.12]},
-  claw:{yaw:.19,pitch:.12,zoom:3.15,center:[.11,.16,.17]}
+  claw:{yaw:.29,pitch:.11,zoom:3.40,center:[.11,.17,.17]}
 };
 const blend=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
@@ -60,14 +65,14 @@ function upload(gl,buffer) {
     const attr=id=>{const a=doc.accessors[id];return {buffer:buffers[a.bufferView],count:a.count,type:a.componentType,normalized:!!a.normalized,stride:doc.bufferViews[a.bufferView].byteStride||0};};
     const pos=doc.accessors[p.attributes.POSITION];
     const mat=doc.materials[p.material].pbrMetallicRoughness.baseColorFactor;
-    const group=mesh.name.startsWith('cranks-')?'cranks':mesh.name==='truck'?'gantry':mesh.name;
+    const group=mesh.name.startsWith('plexiglass')?'enclosure':mesh.name.startsWith('tension-')?'tension':mesh.name.startsWith('cranks-')?'cranks':mesh.name==='truck'?'gantry':mesh.name;
     return {group,offset:separation[mesh.name]||[0,0,0],truck:mesh.name==='truck',position:attr(p.attributes.POSITION),normal:attr(p.attributes.NORMAL),
       index:attr(p.indices),rgb:mat.slice(0,3).map(v=>Math.pow(v,1/2.2)),alpha:mat[3],
       middle:pos.min.map((v,i)=>(v+pos.max[i])/2)};
   }));
 }
 
-export async function createAssembly(canvas,url,onPick,reduced) {
+export async function createAssembly(canvas,url,onPick,reduced,onProject) {
   const response=await fetch(url);
   if(!response.ok) throw Error('Assembly download failed');
   const bytes=await response.arrayBuffer();
@@ -76,7 +81,7 @@ export async function createAssembly(canvas,url,onPick,reduced) {
   const model=packed?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():bytes;
   const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false});
   if(!gl) throw Error('WebGL unavailable');
-  let meshes,program,u,attrs;
+  let meshes,program,u,attrs,routing;
   function setup(){
     program=gl.createProgram();
     for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
@@ -90,12 +95,13 @@ export async function createAssembly(canvas,url,onPick,reduced) {
     u=Object.fromEntries(['right','up','eye','center','scale','pan','color','picking','travel'].map(k=>[k,gl.getUniformLocation(program,k)]));
     attrs=['position','normal'].map(k=>gl.getAttribLocation(program,k));
     attrs.forEach(a=>gl.enableVertexAttribArray(a));
-    meshes=upload(gl,model);
+    routing=createStrings(gl);
+    meshes=upload(gl,model).concat(routing.meshes);
     gl.enable(gl.DEPTH_TEST);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(0,0,0,0);
   }
   setup();
-  let current=home,selection='frame',cut=0,tween=null,raf=0,drag=null,visible=true,gantryX=0,gantryZ=0,exploded=0;
+  let current=home,selection='overview',cut=0,tween=null,raf=0,drag=null,visible=true,gantryX=0,gantryZ=0,exploded=0;
   function draw(pick=false){
     if(gl.isContextLost()||!canvas.clientWidth)return;
     const dpr=Math.min(window.devicePixelRatio||1,1.75);
@@ -107,11 +113,20 @@ export async function createAssembly(canvas,url,onPick,reduced) {
     const eye=[sy*cp,sp,cy*cp];
     gl.uniform3fv(u.right,[cy,0,-sy]);gl.uniform3fv(u.up,[-sy*sp,cp,-cy*sp]);gl.uniform3fv(u.eye,eye);
     const spread=exploded*(1-cut);
-    const focusOffset=separation[selection==='cranks'?'cranks-right':selection]||[0,.36,0];
-    gl.uniform3fv(u.center,camera.center.map((v,i)=>v+focusOffset[i]*spread));
+    const focusOffset=separation[{cranks:'cranks-right',tension:'tension-right',enclosure:'plexiglass top-1'}[selection]||selection]||[0,.36,0];
+    const center=camera.center.map((v,i)=>v+focusOffset[i]*spread);
+    gl.uniform3fv(u.center,center);
     const fit=camera.zoom/(1+.50*spread);
     // At the end of the cut the top rails fill the same window as the schematic's rails.
-    gl.uniform2f(u.scale,blend(.49*fit,.95,cut),blend(.49*fit*w/h,.90,cut));
+    const scale=[blend(.49*fit,.95,cut),blend(.49*fit*w/h,.90,cut)];
+    gl.uniform2fv(u.scale,scale);
+    routing.update(spread,gantryX*cut,gantryZ*cut);
+    if(!pick&&onProject&&selection==='overview'&&cut===0){
+      onProject((point,group)=>{
+        const [x,y,z]=point.map((v,i)=>v+(separation[group]?.[i]||0)*spread-center[i]);
+        return [(1+(x*cy-z*sy)*scale[0])/2,(1-(-x*sy*sp+y*cp-z*cy*sp)*scale[1])/2];
+      });
+    }
     gl.uniform2f(u.pan,0,blend(0,.073,cut));gl.uniform1f(u.picking,pick?1:0);
     const solid=meshes.filter(m=>m.alpha===1);
     const depth=m=>m.middle.reduce((sum,v,i)=>sum+v*eye[i],0);
@@ -119,13 +134,13 @@ export async function createAssembly(canvas,url,onPick,reduced) {
     gl.disable(gl.BLEND);
     function part(m){
       const id=groups.indexOf(m.group);
-      const onCarriage=m.truck||m.group==='winch'||m.group==='claw';
+      const onCarriage=!m.flexible&&(m.truck||m.group==='winch'||m.group==='claw');
       gl.uniform3f(u.travel,m.offset[0]*spread+(onCarriage?gantryX*cut:0),
         m.offset[1]*spread,m.offset[2]*spread+(onCarriage||m.group==='gantry'?gantryZ*cut:0));
-      const shade=selection==='frame'||selection===m.group?1:.83;
+      const shade=selection==='overview'||selection===m.group?1:.83;
       if(pick)gl.uniform4f(u.color,(id+1)/255,0,0,1);
       else{
-        const glassOpacity=selection==='frame'?.52:.12;
+        const glassOpacity=selection==='enclosure'?.92:selection==='overview'?.52:.12;
         const alpha=m.alpha===1?1:m.alpha*glassOpacity*(1-cut);
         gl.uniform4f(u.color,...m.rgb.map(c=>c*shade),alpha);
       }
@@ -158,7 +173,7 @@ export async function createAssembly(canvas,url,onPick,reduced) {
   canvas.addEventListener('keydown',e=>{
     const delta={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]}[e.key];
     if(delta){e.preventDefault();orbit(...delta);}
-    if(e.key==='Home'){e.preventDefault();onPick('frame');}
+    if(e.key==='Home'){e.preventDefault();onPick('overview');}
   });
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0||!e.isPrimary)return;
@@ -183,7 +198,7 @@ export async function createAssembly(canvas,url,onPick,reduced) {
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();canvas.hidden=true;});
   canvas.addEventListener('webglcontextrestored',()=>{setup();canvas.hidden=false;schedule();});
   document.addEventListener('visibilitychange',schedule);
-  return {focus,setExploded(value){exploded=value;schedule();},registerCarriage(x,y){
+  return {focus,redraw:schedule,setExploded(value){exploded=value;schedule();},registerCarriage(x,y){
     // Convert the saved schematic carriage (560 × 430) into the top camera's model units.
     gantryX=(x/280-1)/.95-(381.8-329.5)/360;
     gantryZ=(y/215-1+.073)/.90-(-304.7+332.16)/360;

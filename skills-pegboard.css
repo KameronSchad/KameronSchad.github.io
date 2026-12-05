@@ -35,3 +35,9 @@
 @media(max-width:420px){.peg-filter{width:100%}.tool-plate{padding:.3rem}.peg-tool .tool-proof{font-size:.68rem}}
 @media(prefers-reduced-motion:reduce){.peg-tool[href]:is(:hover,:focus-visible) svg{transform:none}}
 :root[data-motion=reduce] .peg-tool[href]:is(:hover,:focus-visible) svg {transform:none}
+.peg-board {gap:1.35rem .45rem;background-size:20px 20px,20px 20px,auto}
+.peg-tool {grid-template-rows:1fr auto;align-items:center}
+.peg-tool svg {width:min(100%,175px);position:relative;z-index:1}
+.peg-hanger {display:none}
+.peg-tool .tool-proof {font-variant-emoji:text}
+@media(max-width:720px){.peg-tool svg{width:min(100%,137px)}.peg-board{gap:.85rem .25rem}}

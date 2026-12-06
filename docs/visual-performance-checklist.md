@@ -1,8 +1,8 @@
 # Portfolio visual and performance refinement — master checklist
 
-Updated 2026-12-06 · Iteration 4
+Updated 2026-12-06 · Iteration 5
 
-**Status: 43/77 implemented in source; Phase 4 browser and visual validation pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
+**Status: 56/80 implemented in source; Phase 5 browser and visual validation pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
 
 ## Design constraints
 
@@ -53,7 +53,8 @@ Updated 2026-12-06 · Iteration 4
 - [x] Correct timeline preview image loading (all ten assets exist; remove hidden-image lazy loading)
 - [x] Compact project directory opening so project art appears sooner
 - [x] Add Gantt-style career overview using documented date periods
-- [ ] Confirm precise start/end dates for career overview with Kameron
+- [ ] Confirm precise start/end dates for career overview with Kameron (deferred at user request)
+- [x] Correct Gantt milestone class collision and constrain every bar to its own row
 
 ## Phase 4 — Individual project pages
 
@@ -69,19 +70,21 @@ Updated 2026-12-06 · Iteration 4
 - [x] Refine photography and video galleries
 - [x] Standardize figure captions
 - [x] Improve project-to-project navigation
+- [x] Audit static image frames site-wide and reduce unnecessary matte whitespace without cropping technical evidence
+- [x] Remove redundant claw-machine subsystem overview; preserve unique evidence and redirect links
 
 ## Phase 5 — Supporting pages and interactions
 
-- [ ] Refine About page layout
-- [ ] Improve skills pegboard visual consistency
-- [ ] Improve coursework presentation
-- [ ] Refine personal photography section
-- [ ] Improve Experience page timeline
-- [ ] Simplify Contact page hierarchy
-- [ ] Improve mobile resume accessibility
-- [ ] Refine settings page
-- [ ] Keep clockwork interaction as optional Easter egg
-- [ ] Prevent decorative interactions from interfering with navigation
+- [x] Refine About page layout
+- [x] Improve skills pegboard visual consistency
+- [x] Improve coursework presentation
+- [x] Refine personal photography section
+- [x] Improve Experience page timeline
+- [x] Simplify Contact page hierarchy
+- [x] Improve mobile resume accessibility
+- [x] Refine settings page
+- [x] Keep clockwork interaction as optional Easter egg
+- [x] Prevent decorative interactions from interfering with navigation
 
 ## Phase 6 — Performance
 
@@ -141,4 +144,14 @@ Updated 2026-12-06 · Iteration 4
 - Directory now uses compact intro, no redundant filter heading, closed focus disclosure by default and smaller spacing; first-viewport artwork assertion added.
 - Career chart shows documented periods, distinguishing month ranges, approximate windows and plans. Exact dates remain open; no invented durations. Existing milestone timeline retained and thumbnail heights explicitly bounded.
 - All ten project openings use original imagery beside title/description and before metrics on mobile. Existing engineering wording, links, data and evidence preserved. Shared figure/chart/drawing frames and pagination updated; rocket point visibility and helmet render lighting/framing tuned; claw explorer interface refined.
-- New workflow verification and visual review pending. No exact Gantt dates added beyond documented periods.
+- Phase 4 regression and deployment passed: https://github.com/KameronSchad/KameronSchad.github.io/actions/runs/47709739583. Visual feedback in Iteration 5 revealed Gantt collision and excessive figure matte.
+
+## Iteration 5 notes
+
+- User-reported vertical trebuchet Gantt marker caused by collision with .milestone minimum-height; renamed class and bounded every bar, plus added regression checks. No timeline dates modified; precise dates deferred.
+- Reviewed all 18 pages for image framing; fitted standalone project images to original declared proportions, kept deliberate thumbnail/comparison/model framing and engineering graphics unchanged. No destructive crop or source image edits; live visual review still needed.
+- Removed redundant three-subsystems section from claw project; retained test results in validation, integrated unique directional-valve detail into claw development and redirected links.
+- About page prioritizes pegboard before coursework; richer blackened-steel wall with overhead task light, shaded original SVG tools and mounted hooks; all 12 skills and evidence mappings retained. This is vector/CSS artwork, not photography. Course titles remain unchanged; personal photos use deliberate editorial framing.
+- Experience dates aligned to one rail, leadership separated; contact sharing made secondary; mobile resume accessible without opening menu; settings controls refined.
+- Clockwork preserved in dedicated settings inspection panel only. Other hardware stays decorative and cannot intercept clicks or keyboard navigation. Existing compositor remains deferred until intentionally activated; reset and Escape remain available. Phase 6 covers performance details.
+- Automated tests added for Gantt bar bounds, standalone figure proportions, pegboard filters, mobile resume, and isolated fastener interactions. Phase 5 regression and deployment pending; fresh visual review remains open.

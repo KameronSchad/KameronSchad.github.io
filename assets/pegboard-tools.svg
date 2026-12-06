@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 94">
   <defs>
-    <linearGradient id="steel" x2=".35" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e2eaeb"/><stop offset=".43" stop-color="#a7bac2"/><stop offset="1" stop-color="#586d7a"/></linearGradient>
-    <linearGradient id="brass" x2=".15" y2="1"><stop stop-color="#e2c695"/><stop offset="1" stop-color="#9d774f"/></linearGradient>
-    <linearGradient id="paint" x2=".4" y2="1"><stop stop-color="#9ed8c8"/><stop offset="1" stop-color="#457b79"/></linearGradient>
+    <linearGradient id="steel" x1="0%" y1="0%" x2="38%" y2="100%"><stop offset="0" stop-color="#f8fbfc"/><stop offset=".12" stop-color="#c3ccd1"/><stop offset=".28" stop-color="#f1f5f6"/><stop offset=".45" stop-color="#7d898f"/><stop offset=".61" stop-color="#b5c0c6"/><stop offset=".77" stop-color="#5a646a"/><stop offset=".9" stop-color="#aeb9bf"/><stop offset="1" stop-color="#414b51"/></linearGradient>
+    <linearGradient id="brass" x1="0%" y1="0%" x2="25%" y2="100%"><stop stop-color="#f0d9a7"/><stop offset=".2" stop-color="#b68f55"/><stop offset=".37" stop-color="#e6c891"/><stop offset=".65" stop-color="#8d6b3c"/><stop offset=".83" stop-color="#c6a66d"/><stop offset="1" stop-color="#655032"/></linearGradient>
+    <linearGradient id="paint" x1="0%" y1="0%" x2="30%" y2="100%"><stop stop-color="#92aaa8"/><stop offset=".18" stop-color="#627c7b"/><stop offset=".5" stop-color="#3f5d5d"/><stop offset=".78" stop-color="#6d8b87"/><stop offset="1" stop-color="#283f40"/></linearGradient>
   </defs>
   <symbol id="cad" viewBox="0 0 160 94">
     <g stroke="#23343e" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-31 80 46)"><path fill="url(#steel)" d="M25 39l13 1 8-9-6-10q12-1 19 8 5 7 3 15l63 2q10 1 9 9-1 8-11 7L60 52q-11 9-24 5-11-4-11-18z"/><path fill="#354e59" d="m40 42 10-11 7 7-10 12z"/><path d="m46 39 6 4m-3-7 6 4m-12 2 6 4" stroke="#c7d5d5"/><path d="m66 48 55 6" stroke="#83979c"/><circle cx="126" cy="54" r="3.8" fill="#34454b"/></g></g>

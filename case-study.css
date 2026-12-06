@@ -98,3 +98,16 @@
  .refined-case .project-pagination>a:not(.pagination-all){padding:13px}
  .refined-case .project-pagination a>strong{font-size:.9rem}
 }
+
+/* Fit standalone evidence to its original proportions rather than leave wide matte bars.
+   Gallery thumbnails, comparison pairs, model stages, charts with controls and drawings
+   with intentionally aligned frames keep their own layouts. */
+:root body .refined-case figure.fit-image{width:100%;max-width:min(100%,var(--fit-width));margin-inline:auto;justify-self:center;min-width:0}
+:root body .refined-case figure.fit-image>a{display:block!important;min-height:0!important;height:auto!important;background:transparent!important}
+:root body .refined-case figure.fit-image>a>img{display:block;width:100%!important;height:auto!important;max-width:100%!important;max-height:none!important;object-fit:contain!important;aspect-ratio:auto!important}
+:root body .refined-case figure.fit-image>a:hover>img{transform:none}
+:root body .refined-case .case-opening-media[data-art="portrait"],:root body .refined-case .case-opening-media[data-art="technical"],:root body .refined-case .case-opening-media[data-art="cfd"]{width:100%;max-width:min(100%,var(--fit-width,100%));justify-self:center}
+:root body .refined-case .case-opening-media:is([data-art="portrait"],[data-art="technical"],[data-art="cfd"]) img{width:100%;height:auto!important;max-height:none!important;aspect-ratio:auto!important;object-fit:contain}
+@media(max-width:760px){:root body .refined-case .case-opening-media:is([data-art="portrait"],[data-art="technical"],[data-art="cfd"]){max-width:min(100%,var(--mobile-fit-width,100%))}}
+/* Standalone tall project photographs no longer inherit arbitrary frame heights. */
+.refined-case .garage-photos figure{align-self:start}

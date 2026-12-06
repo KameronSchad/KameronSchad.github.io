@@ -266,3 +266,89 @@ a.career-row:hover{background:var(--panel2);color:var(--accent)}
 .career-legend span{display:flex;align-items:center;gap:7px}.career-legend i{display:inline-block;width:24px;height:12px;border-radius:4px;background:var(--accent)}
 .career-note{font-size:.78rem;line-height:1.5;margin:0}
 @media(max-width:760px){.career-chart-scroll{padding:12px}.career-chart{--label:185px;min-width:690px}.career-name{font-size:.78rem}.career-overview{margin-block:10px 22px}}
+
+/* Iteration 5 — Gantt markers are not the interactive timeline .milestone class. */
+.career-chart .career-track{overflow:hidden}
+.career-chart .career-bar{display:block;min-height:0!important;height:18px!important;max-height:18px!important;min-width:3px;max-width:100%;margin:0;padding:0;box-sizing:border-box;border-radius:min(var(--corner),6px)}
+.career-chart .career-bar.dated-point{background:var(--accent)}
+/* Compact resume shortcut remains reachable while the mobile navigation is closed. */
+.mobile-resume{display:none}
+@media(max-width:1000px){
+ .compact-nav .nav-wrap{gap:8px}
+ .compact-nav .identity{min-width:0;margin-right:auto}
+ .compact-nav .identity-title{min-width:0}
+ .compact-nav .mobile-resume{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;min-height:44px;padding:8px 12px;border:1px solid var(--line-control);border-radius:var(--corner);background:var(--panel);font-size:.78rem;font-weight:700;color:var(--ink);white-space:nowrap}
+ .compact-nav .main-nav>a.nav-resume{display:none}
+}
+@media(max-width:390px){.compact-nav .mobile-resume{padding:6px 8px;font-size:.73rem}.compact-nav .identity-title{font-size:.82rem}.compact-nav .identity-title small{font-size:.64rem}.compact-nav .brand-mark{width:32px;height:32px;flex:none}}
+@supports(corner-shape:squircle){.mobile-resume{corner-shape:squircle}}
+/* About — put skills evidence before the course catalog. */
+.about-refined>.inner-hero,.experience-refined>.inner-hero,.contact-refined>.inner-hero{padding-block:28px 16px}
+.about-refined .about-lead{gap:clamp(20px,4vw,48px);align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,260px);margin:0 0 28px}
+.about-refined .about-lead h2{font-size:var(--type-section);margin-bottom:10px}
+.about-refined .about-lead>div>p:not(.eyebrow){max-width:72ch;line-height:1.65;margin-bottom:14px}
+.about-refined .about-portrait{max-width:260px;margin:0;justify-self:end}
+.about-refined .about-grid{gap:16px;margin-bottom:36px}
+.about-refined .about-toolbox{margin-block:30px 40px}
+.about-refined .coursework-panel{margin-block:32px 20px;padding:0;border:0;background:transparent}
+.about-refined .coursework-grid{gap:16px;margin-top:18px}
+.about-refined .course-year{padding:18px;background:var(--panel);border:1px solid var(--stroke)}
+.about-refined .course-year h3{font-size:1.25rem;color:var(--ink);margin:0 0 15px}
+.about-refined .course-term{padding:12px 0;border-top:1px solid var(--stroke)}
+.about-refined .course-term h4{font:650 .78rem/1.4 var(--font-tech);color:var(--accent);margin:0 0 10px}
+.about-refined .course-list{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.about-refined .course-list li{font-size:.86rem;line-height:1.45;padding-left:11px;position:relative;color:var(--muted)}
+.about-refined .course-list li:before{content:"";position:absolute;left:0;top:.62em;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.about-refined .life-gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.about-refined .life-gallery .media-figure>a{display:block;min-height:0;background:var(--panel);overflow:hidden}
+.about-refined .life-gallery .media-figure img{width:100%;height:auto;aspect-ratio:3/4;max-height:none!important;object-fit:cover}
+.about-refined .life-gallery .media-figure:nth-child(1) img{object-position:center 73%}
+.about-refined .life-gallery .media-figure:nth-child(2) img{object-position:center 45%}
+.about-refined .life-gallery .media-figure:nth-child(3) img{object-position:center 55%}
+.about-refined .life-gallery figcaption{background:var(--panel);color:var(--muted);padding:12px 14px;line-height:1.5}
+@media(max-width:760px){.about-refined .about-lead{grid-template-columns:1fr;gap:16px}.about-refined .about-portrait{width:min(100%,200px);justify-self:start}.about-refined .about-grid{margin-bottom:24px}.about-refined .life-gallery{grid-template-columns:1fr;max-width:460px;margin-inline:auto}.about-refined .life-gallery .media-figure img{aspect-ratio:4/5}.about-refined .coursework-grid{grid-template-columns:1fr}}
+/* Experience — dates read against one rail, leadership separated from employment. */
+.experience-refined .experience-layout{align-items:start;gap:clamp(22px,4vw,48px)}
+.experience-refined .experience-list>.eyebrow{margin-bottom:7px}
+.experience-refined .experience-heading{font-size:clamp(1.35rem,2.4vw,1.8rem);margin:0 0 16px}
+.experience-refined .experience-list .experience-item{position:relative;border:0;padding:4px 0 24px 24px;border-left:1px solid var(--line-control);margin-left:5px}
+.experience-refined .experience-item:before{content:"";position:absolute;left:-5px;top:10px;width:9px;height:9px;background:var(--accent);border-radius:50%;box-shadow:0 0 0 4px var(--bg)}
+.experience-refined .experience-time{font:650 .76rem/1.5 var(--font-tech);color:var(--accent);margin-bottom:6px}
+.experience-refined .experience-item h3{margin-bottom:6px}
+.experience-refined .experience-item h3 span{display:block;font-size:.85rem;line-height:1.5;color:var(--muted);margin:3px 0 0}
+.experience-refined .experience-item p{margin:0;line-height:1.65;font-size:.94rem}
+.experience-refined .experience-leadership{padding-top:20px;margin-top:6px;border-top:1px solid var(--stroke)}
+.experience-refined .experience-feature>img{width:100%;height:auto;max-height:none;object-fit:contain}
+.experience-refined .experience-feature>div{padding:20px}
+.experience-refined .fabrication-tools{gap:14px}
+.experience-refined .fabrication-tools article{border-radius:var(--corner);padding:18px}
+@media(max-width:760px){.experience-refined .experience-layout{grid-template-columns:1fr}.experience-refined .experience-item{padding-left:18px}}
+/* Contact — main action stays visible; QR/vCard is a secondary disclosure. */
+.contact-refined .internship-contact{grid-template-columns:1fr;gap:14px}
+.contact-refined .internship-copy{padding:clamp(20px,4vw,32px);max-width:none}
+.contact-refined .internship-copy h2{font-size:clamp(1.65rem,3vw,2.6rem);line-height:1.15;max-width:24ch}
+.contact-refined .contact-quick-actions{gap:10px;margin-block:18px 10px}
+.contact-refined .contact-hint{font-size:.9rem}
+.contact-refined .contact-card{display:block;padding:0!important}
+.contact-refined .contact-share>summary{display:flex;align-items:center;justify-content:space-between;list-style:none;padding:14px 18px;cursor:pointer;font-weight:650;color:var(--ink);min-height:44px}
+.contact-refined .contact-share>summary::-webkit-details-marker{display:none}
+.contact-refined .contact-share>summary span:last-child{color:var(--accent);font-size:1.15rem}
+.contact-refined .contact-share[open]>summary span:last-child{transform:rotate(45deg)}
+.contact-refined .contact-share-body{padding:18px;display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:16px;border-top:1px solid var(--stroke);align-items:center}
+.contact-refined .contact-grid{gap:12px}
+@media(max-width:760px){.contact-refined .contact-quick-actions{display:grid;grid-template-columns:1fr 1fr}.contact-refined .contact-quick-actions a.btn-primary{grid-column:1/-1}.contact-refined .contact-share-body{grid-template-columns:1fr}.contact-refined .contact-share-body figure{max-width:140px}}
+/* Settings and isolated mechanical demonstration. */
+.settings-main{padding-block:32px 56px}
+.settings-main .settings-panel{margin:14px 0;padding:20px}
+.settings-main .preference-option{min-height:72px;align-items:center}
+.settings-main .preference-option input{margin-top:0}
+.settings-main .preference-option:has(input:checked){border-color:var(--accent)!important;box-shadow:inset 0 0 0 1px var(--accent)}
+.settings-main .workshop-settings h2{font-size:1.5rem;margin:0 0 8px}
+.mechanical-demo{position:relative;min-height:200px;border:1px solid var(--line-control);border-radius:var(--corner);background:linear-gradient(155deg,var(--panel2),var(--panel));display:grid;place-items:center;overflow:hidden}
+.mechanical-demo-plate{padding:46px 28px;text-align:center;display:grid;gap:6px}
+.mechanical-demo-plate span,.mechanical-demo-plate small{font:600 .72rem/1.4 var(--font-tech);letter-spacing:.06em;color:var(--muted)}
+.mechanical-demo-plate strong{font:700 1.15rem/1.4 var(--font-tech);color:var(--accent)}
+:root body [data-mechanical-demo]>.phillips-corners>.phillips-screw{width:44px;height:44px;cursor:pointer!important}
+:root body [data-mechanical-demo]>.phillips-corners>.phillips-screw svg{width:18px!important;height:18px!important}
+.static-fasteners,.static-fasteners *{pointer-events:none!important}
+@supports(corner-shape:squircle){.mechanical-demo,.contact-share,.experience-refined .fabrication-tools article{corner-shape:squircle}}

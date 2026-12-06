@@ -8,7 +8,7 @@
   if(main.querySelector('.case-toc'))main.classList.add('has-side-toc');
 
   // Hidden, reversible mechanical cutaway. Compact navigation links stay clean.
-  const screwTargets='.context-main,.project-card,.contact-primary,.contact-card,.internship-copy,.case-summary-grid,.case-attribution,.skill-panel,.case-facts,.figure-note,.about-experience-callout,.experience-feature,.portfolio-enhanced,.rocket-morph,.method-card,.capability,.timeline-card,.technical-case,.snippet-card,.settings-panel,.claw-film,.outcome-section,.code-archive,[data-mechanical-demo]';
+  const screwTargets='.context-main,.project-card,.contact-primary,.contact-card,.internship-copy,.case-summary-grid,.case-attribution,.skill-panel,.case-facts,.figure-note,.about-experience-callout,.experience-feature,.portfolio-enhanced,.rocket-morph,.method-card,.capability,.timeline-card,.technical-case,.snippet-card,.settings-panel,.claw-film,.outcome-section,.code-archive';
 
   const dropped=new Set(),panels=new Map(),particles=new Set(),apertureCache=new Map();let restoreButton=null,revealStatus=null,chamber=null,chamberLoading=false,chamberFailed=false,debrisId=0;
   const screwIcon='<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8" fill="var(--screw-face)" stroke="var(--screw-rim)" stroke-width="1.15"/><path d="M8.6 5.1h2.8v3.5h3.5v2.8h-3.5v3.5H8.6v-3.5H5.1V8.6h3.5z" fill="var(--screw-slot)" stroke="var(--screw-slot)" stroke-width=".55" stroke-linejoin="round"/></svg>';

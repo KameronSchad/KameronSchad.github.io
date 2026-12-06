@@ -54,7 +54,7 @@ def variants(p):
     return results
 def img_replace(page,tag):
     src=re.search(r'\bsrc="([^"]+)"',tag)
-    if not src or 'srcset=' in tag:return tag
+    if not src or 'srcset=' in tag or 'id="rocket-static-image"' in tag or 'data-morph-fallback' in tag:return tag
     p=resolve(page,src.group(1))
     if not p or not p.is_relative_to(ASSETS):return tag
     v=variants(p)

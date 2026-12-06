@@ -343,15 +343,8 @@ a.career-row:hover{background:var(--panel2);color:var(--accent)}
 .settings-main .preference-option{min-height:72px;align-items:center}
 .settings-main .preference-option input{margin-top:0}
 .settings-main .preference-option:has(input:checked){border-color:var(--accent)!important;box-shadow:inset 0 0 0 1px var(--accent)}
-.settings-main .workshop-settings h2{font-size:1.5rem;margin:0 0 8px}
-.mechanical-demo{position:relative;min-height:200px;border:1px solid var(--line-control);border-radius:var(--corner);background:linear-gradient(155deg,var(--panel2),var(--panel));display:grid;place-items:center;overflow:hidden}
-.mechanical-demo-plate{padding:46px 28px;text-align:center;display:grid;gap:6px}
-.mechanical-demo-plate span,.mechanical-demo-plate small{font:600 .72rem/1.4 var(--font-tech);letter-spacing:.06em;color:var(--muted)}
-.mechanical-demo-plate strong{font:700 1.15rem/1.4 var(--font-tech);color:var(--accent)}
-:root body [data-mechanical-demo]>.phillips-corners>.phillips-screw{width:44px;height:44px;cursor:pointer!important}
-:root body [data-mechanical-demo]>.phillips-corners>.phillips-screw svg{width:18px!important;height:18px!important}
 .static-fasteners,.static-fasteners *{pointer-events:none!important}
-@supports(corner-shape:squircle){.mechanical-demo,.contact-share,.experience-refined .fabrication-tools article{corner-shape:squircle}}
+@supports(corner-shape:squircle){.contact-share,.experience-refined .fabrication-tools article{corner-shape:squircle}}
 
 /* Career overview: seven-year shared axis. */
 .career-chart{min-width:850px}.career-years{grid-template-columns:repeat(7,1fr)}.career-track{background:repeating-linear-gradient(to right,var(--stroke) 0 1px,transparent 1px calc(100% / 7))}.career-chart .career-bar{left:calc(var(--start)*100%/84);width:calc(var(--length)*100%/84)}.career-today{left:calc(var(--label) + 12px + (100% - var(--label) - 12px)*var(--today)/84)}.career-group{display:grid;grid-template-columns:var(--label) minmax(0,1fr);gap:12px;background:var(--panel2);border-top:1px solid var(--line-control);padding:8px 5px;color:var(--accent);font:700 .74rem/1.4 var(--font-tech);letter-spacing:.05em}.career-group span:last-child{border-bottom:1px solid var(--line-soft);align-self:center}@media(max-width:760px){.career-chart{min-width:760px}}

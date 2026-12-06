@@ -193,5 +193,3 @@ body:has(>.clockwork-shared-world) .mechanical-aperture{background:transparent!i
 .clockwork-bearing-mount{position:absolute;z-index:2;aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #40352a;border-radius:36%;background:radial-gradient(circle,#100f0e 27%,#5b4a37 32%,#221c17 42%,#42362c 48%,#211d19 67%);box-shadow:4px 8px 13px #080705c2,inset 0 2px 2px #8d6c4538}.clockwork-bearing-mount::before{content:'';position:absolute;top:62%;left:38%;width:24%;height:106%;background:linear-gradient(90deg,#140f0b,#47382b 35%,#241c16 69%,#14100d);border-inline:1px solid #3e3226;border-radius:0 0 4px 4px}
 .mechanical-reveal-status{bottom:65px;margin:0;max-width:calc(100% - 24px);width:max-content;pointer-events:none}
 :root body .portfolio-fastener>.phillips-corners>.phillips-screw:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px!important}
-:root body [data-mechanical-demo]>.phillips-corners>.phillips-screw{width:44px;height:44px}
-:root body [data-mechanical-demo]>.phillips-corners>.phillips-screw svg{width:18px!important;height:18px!important}

@@ -9,19 +9,21 @@ const assert=require('node:assert/strict');
  for(const [width,height] of [[1440,900],[390,844]]){
   const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
   for(const path of pages){
-   const page=await context.newPage();
+   const page=await context.newPage();page.setDefaultTimeout(12000);page.setDefaultNavigationTimeout(20000);console.log('Checking',width,path);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    const response=await page.goto('http://127.0.0.1:8000/'+path,{waitUntil:'domcontentloaded'});
    await page.waitForTimeout(250);
    try{
     assert.equal(response.status(),200);
     assert.equal(await page.locator('.title-block-footer').count(),1,'title block footer');
-    const badImages=await page.evaluate(async()=>{const urls=[...new Set([...document.images].filter(i=>i.getAttribute('src')||i.currentSrc).map(i=>i.currentSrc||i.src).filter(u=>u&&u.startsWith(location.origin+'/')))];const failures=[];for(let i=0;i<urls.length;i+=6){await Promise.all(urls.slice(i,i+6).map(async url=>{const img=new Image();img.src=url;try{await img.decode();if(!img.naturalWidth)failures.push(url);}catch{failures.push(url);}}));}return failures;});
+    const badImages=await page.evaluate(async()=>{const urls=[...new Set([...document.images].filter(i=>i.getAttribute('src')||i.currentSrc).map(i=>i.currentSrc||i.src).filter(u=>u&&u.startsWith(location.origin+'/')))];const failures=[];for(let i=0;i<urls.length;i+=6){await Promise.all(urls.slice(i,i+6).map(async url=>{const img=new Image();img.src=url;try{await Promise.race([img.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('image decode timeout')),8000))]);if(!img.naturalWidth)failures.push(url);}catch{failures.push(url);}}));}return failures;});
     assert.deepEqual(badImages,[],'local image failed to decode');
     if(path==='index.html'||path==='projects.html')assert(await page.locator('.phillips-screw').count()>0,'site-wide hardware restored');
+    if(path==='settings.html')assert.equal(await page.locator('[data-mechanical-demo],.workshop-settings').count(),0,'no advertised clockwork demo');
+    if(path==='about.html'&&width>=1200){const r=await page.locator('.workshop-scene').boundingBox();assert(r&&r.height<height-150,'entire workshop fits desktop viewport below header');assert.equal(await page.locator('.peg-tool').count(),12);}
     if(width<=760){assert(await page.locator('.mobile-resume').isVisible(),'mobile resume without menu');}
     if(path==='projects/claw-machine.html')assert.equal(await page.locator('section#claw-subsystems').count(),0,'redundant systems section removed');
-    await page.locator('figure.fit-image img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode().catch(()=>{}))));const frames=await page.locator('figure.fit-image').evaluateAll(els=>els.filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).map(e=>{const i=e.querySelector('img'),r=i.getBoundingClientRect(),f=e.getBoundingClientRect();return {width:r.width,frame:f.width,ratio:Math.abs((r.width/r.height)/(i.naturalWidth/i.naturalHeight||Number(i.getAttribute('width'))/Number(i.getAttribute('height')))-1)};}));assert(frames.every(x=>x.width>0&&x.frame-x.width<8&&x.ratio<.05),'standalone image proportions and frame fit');
+    await page.locator('figure.fit-image img').evaluateAll(imgs=>Promise.all(imgs.map(i=>{i.loading='eager';return Promise.race([i.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('figure decode timeout '+i.src)),8000))]);})));const frames=await page.locator('figure.fit-image').evaluateAll(els=>els.filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).map(e=>{const i=e.querySelector('img'),r=i.getBoundingClientRect(),f=e.getBoundingClientRect();return {width:r.width,frame:f.width,ratio:Math.abs((r.width/r.height)/(i.naturalWidth/i.naturalHeight||Number(i.getAttribute('width'))/Number(i.getAttribute('height')))-1)};}));assert(frames.every(x=>x.width>0&&x.frame-x.width<8&&x.ratio<.05),'standalone image proportions and frame fit');
     assert.equal(await page.locator('.title-block-footer .footer-links a').count(),6,'footer links retained');
     assert(await page.evaluate(()=>getComputedStyle(document.body).backgroundSize==='128px 128px, 128px 128px, 32px 32px, 32px 32px'),'engineering grid spacing');
     await page.screenshot({path:'audit-screenshots/initial-'+width+'-'+path.replaceAll('/','-')+'.png',timeout:10000});
@@ -59,7 +61,7 @@ const assert=require('node:assert/strict');
     }
     if(path==='timeline.html'){
      assert.equal(await page.locator('.career-row').count(),22,'career overview rows');
-     const barBounds=await page.locator('.career-bar').evaluateAll(bars=>bars.map(b=>{const r=b.getBoundingClientRect(),t=b.parentElement.getBoundingClientRect();return {height:r.height,inside:r.top>=t.top-1&&r.bottom<=t.bottom+1};}));assert.equal(barBounds.length,22);assert.equal(await page.locator('.career-group').count(),3);assert(barBounds.every(b=>b.height<=20&&b.inside),'all career bars contained in their own horizontal row');
+     const barBounds=await page.locator('.career-bar').evaluateAll(bars=>bars.map(b=>{const r=b.getBoundingClientRect(),t=b.parentElement.getBoundingClientRect();return {height:r.height,inside:r.top>=t.top-1&&r.bottom<=t.bottom+1};}));assert.equal(barBounds.length,22);assert.deepEqual(await page.locator('.career-group span:first-child').allTextContents(),['PROJECTS','WORK & LEADERSHIP','EDUCATION & CLASSES']);assert(barBounds.every(b=>b.height<=20&&b.inside),'all career bars contained in their own horizontal row');
      for(const row of await page.locator('[data-milestone]').all()){
       const toggle=row.locator('.milestone-toggle'),preview=row.locator('.milestone-preview'),img=preview.locator('img');
       if(await toggle.isVisible()){await toggle.click();assert(await preview.isVisible(),'mobile timeline preview');assert.equal(await toggle.getAttribute('aria-expanded'),'true');}

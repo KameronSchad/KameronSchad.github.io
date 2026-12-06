@@ -22,9 +22,9 @@
       const h=plate.offsetTop-parseFloat(getComputedStyle(plate).marginTop);
       const pins=contacts[tool.dataset.tool].map(([u,v])=>{
         // Use the untransformed layout box so a hover cannot move the peg.
-        const dx=(tool.clientWidth-art.clientWidth)/2+u*ratio;
-        const dy=Math.max(0,(h-art.clientHeight)/2)+v*ratio;
-        return [dx,dy,snap(x+dx)-x,snap(y+dy+(v>=50?10:-20))-y];
+        const dx=art.offsetLeft+u*ratio;
+        const dy=art.offsetTop+v*ratio;
+        return [dx,dy,snap(x+dx)-x,snap(y+dy+(v>=50?7:-12))-y];
       });
       return {tool,pins};
     });

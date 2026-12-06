@@ -16,6 +16,8 @@ class Page(HTMLParser):
             if a["id"] in self.ids: self.errors.append("duplicate id "+a["id"])
             self.ids.add(a["id"])
         if tag=="img" and "alt" not in a: self.errors.append("missing alt")
+        if tag=="img" and a.get("srcset"):
+            self.links.extend(candidate.strip().split()[0] for candidate in a["srcset"].split(",") if candidate.strip())
         if tag in ("a","img","link","script","source","video","object","iframe"):
             for key in ("href","src","poster","data","data-deferred-pdf","data-catalog-src"):
                 if a.get(key): self.links.append(a[key])

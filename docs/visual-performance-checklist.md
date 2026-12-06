@@ -1,8 +1,8 @@
 # Portfolio visual and performance refinement — master checklist
 
-Updated 2026-12-06 · Iteration 6
+Updated 2026-12-06 · Iteration 7
 
-**Status: 61/83 implemented in source; Phase 6 verification pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
+**Status: 63/85 implemented in source; final validation pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
 
 ## Design constraints
 
@@ -55,7 +55,7 @@ Updated 2026-12-06 · Iteration 6
 - [x] Add Gantt-style career overview using documented date periods
 - [ ] Confirm precise start/end dates for career overview with Kameron (deferred at user request)
 - [x] Correct Gantt milestone class collision and constrain every bar to its own row
-- [x] Group career overview into work, education/classes and projects
+- [x] Group career overview into projects, work, education/classes (in that order)
 
 ## Phase 4 — Individual project pages
 
@@ -79,6 +79,7 @@ Updated 2026-12-06 · Iteration 6
 - [x] Refine About page layout
 - [x] Improve skills pegboard visual consistency
 - [x] Extend the tool wall into a workshop with bench and cabinets
+- [x] Compact workshop and arrange tools by form, not a uniform tile grid
 - [x] Correct CNC wording to basic three-axis wood routing; no metal CNC machining claim
 - [x] Improve coursework presentation
 - [x] Refine personal photography section
@@ -87,6 +88,7 @@ Updated 2026-12-06 · Iteration 6
 - [x] Improve mobile resume accessibility
 - [x] Refine settings page
 - [x] Keep clockwork interaction as optional Easter egg
+- [x] Remove Settings demonstration and public instructions; keep hidden site-wide fasteners
 - [ ] Verify site-wide hidden clockwork does not interfere with ordinary navigation (site-wide function restored at user request)
 
 ## Phase 6 — Performance
@@ -168,3 +170,12 @@ Updated 2026-12-06 · Iteration 6
 - Restored Phase 4 site-wide fastener behavior and settings demo; hidden shortcut/reset preserved; compositor deferred until activation.
 - Split core and mechanical JS, extracted original runtime CSS into cacheable stylesheet preserving cascade order. Further safe CSS deduplication remains open. Rocket point viewer waits until near viewport; removed speculative mesh prefetch. Detailed rocket CAD starts on request. Added hidden-tab/reduced-motion safeguards; tests pending.
 - Responsive variants, photo-SVG/CFD derivatives and minification remain open until generated assets are verified. No originals removed.
+
+## Iteration 7 notes
+
+- Compact two-row desktop tool wall with unequal tool widths, tighter spacing, shorter cabinetry and physical mounting positions; 12 evidence links unchanged. On narrow screens use readable stacked layout rather than shrink text. Full workshop height regression added. Illustration, not photograph.
+- Gantt categories now Projects, Work & Leadership, Education & Classes; dates unchanged. Removed Settings clockwork demonstration and instructions; original hidden site-wide interactions remain.
+- Consolidated the pegboard CSS into one coherent set of declarations; general site CSS consolidation remains open. Corrected validation of lazy images and responsive CFD previews without dropping original-resolution checks; dynamic rocket image swaps excluded from srcset generation. Build and final validation results must be checked before claiming completion.
+
+- Previous Phase 6 generated 110 variants from 47 sources (1 photo SVG, 3 CFD SVG), and 19 minified files saving 33,581 bytes. Browser workflows timed out/cancelled before staging output; no optimized output was published. New runs use bounded image decoding and progress output.
+- Added Phase 7 browser matrix for Chromium, Firefox, WebKit, 320–1920 px, both themes; slow mobile network/CPU checks, keyboard/fastener regression, and desktop/mobile Lighthouse for four representative pages. Reports and screenshots are uploaded by CI. WebKit is a Safari engine proxy, not native Safari certification. All new results pending; no measured improvement claimed yet.

@@ -1,0 +1,45 @@
+name: Phase 7 final validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/final_audit.cjs, .github/workflows/phase7-validation.yml]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install Pillow cairosvg
+      - run: npm install --no-save --no-package-lock esbuild playwright axe-core lighthouse
+      - run: python scripts/build_display_assets.py && python scripts/audit_site.py
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Browser matrix and Lighthouse
+        run: |
+          python -m http.server 8000 > /tmp/portfolio-server.log 2>&1 &
+          sleep 2
+          status=0
+          node scripts/final_audit.cjs || status=1
+          mkdir -p audit-screenshots/lighthouse
+          export CHROME_PATH="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          for page in index.html projects.html projects/nose-cone-drag.html about.html; do
+            name="${page//\//-}"
+            npx --no-install lighthouse "http://127.0.0.1:8000/$page" --quiet --chrome-flags="--headless --no-sandbox" --output=json --output-path="audit-screenshots/lighthouse/mobile-$name.json" || status=1
+            npx --no-install lighthouse "http://127.0.0.1:8000/$page" --preset=desktop --quiet --chrome-flags="--headless --no-sandbox" --output=json --output-path="audit-screenshots/lighthouse/desktop-$name.json" || status=1
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-validation-reports
+          path: |
+            performance-report.json
+            audit-screenshots/

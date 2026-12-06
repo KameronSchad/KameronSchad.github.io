@@ -111,3 +111,5 @@
 @media(max-width:760px){:root body .refined-case .case-opening-media:is([data-art="portrait"],[data-art="technical"],[data-art="cfd"]){max-width:min(100%,var(--mobile-fit-width,100%))}}
 /* Standalone tall project photographs no longer inherit arbitrary frame heights. */
 .refined-case .garage-photos figure{align-self:start}
+
+:root body .refined-case figure.fit-image>a>img{width:100%!important;height:auto!important;max-height:none!important}

@@ -18,11 +18,10 @@ const assert=require('node:assert/strict');
     assert.equal(await page.locator('.title-block-footer').count(),1,'title block footer');
     const badImages=await page.evaluate(async()=>{const urls=[...new Set([...document.images].filter(i=>i.getAttribute('src')||i.currentSrc).map(i=>i.currentSrc||i.src).filter(u=>u&&u.startsWith(location.origin+'/')))];const failures=[];for(let i=0;i<urls.length;i+=6){await Promise.all(urls.slice(i,i+6).map(async url=>{const img=new Image();img.src=url;try{await img.decode();if(!img.naturalWidth)failures.push(url);}catch{failures.push(url);}}));}return failures;});
     assert.deepEqual(badImages,[],'local image failed to decode');
-    assert.equal(await page.locator('.static-fasteners [role="button"],.static-fasteners [tabindex="0"]').count(),0,'decorative hardware not interactive');
-    assert.equal(await page.locator('.phillips-screw[role="button"]').count(),path==='settings.html'?4:0,'interactive hardware confined to demo');
+    if(path==='index.html'||path==='projects.html')assert(await page.locator('.phillips-screw').count()>0,'site-wide hardware restored');
     if(width<=760){assert(await page.locator('.mobile-resume').isVisible(),'mobile resume without menu');}
     if(path==='projects/claw-machine.html')assert.equal(await page.locator('section#claw-subsystems').count(),0,'redundant systems section removed');
-    const frames=await page.locator('figure.fit-image').evaluateAll(els=>els.filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).map(e=>{const i=e.querySelector('img'),r=i.getBoundingClientRect(),f=e.getBoundingClientRect();return {width:r.width,frame:f.width,ratio:Math.abs((r.width/r.height)/(Number(i.width&&i.getAttribute('width'))/Number(i.getAttribute('height')))-1)};}));assert(frames.every(x=>x.width>0&&x.frame-x.width<8&&x.ratio<.05),'standalone image proportions and frame fit');
+    await page.locator('figure.fit-image img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode().catch(()=>{}))));const frames=await page.locator('figure.fit-image').evaluateAll(els=>els.filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).map(e=>{const i=e.querySelector('img'),r=i.getBoundingClientRect(),f=e.getBoundingClientRect();return {width:r.width,frame:f.width,ratio:Math.abs((r.width/r.height)/(i.naturalWidth/i.naturalHeight||Number(i.getAttribute('width'))/Number(i.getAttribute('height')))-1)};}));assert(frames.every(x=>x.width>0&&x.frame-x.width<8&&x.ratio<.05),'standalone image proportions and frame fit');
     assert.equal(await page.locator('.title-block-footer .footer-links a').count(),6,'footer links retained');
     assert(await page.evaluate(()=>getComputedStyle(document.body).backgroundSize==='128px 128px, 128px 128px, 32px 32px, 32px 32px'),'engineering grid spacing');
     await page.screenshot({path:'audit-screenshots/initial-'+width+'-'+path.replaceAll('/','-')+'.png',timeout:10000});
@@ -59,8 +58,8 @@ const assert=require('node:assert/strict');
      assert(years.every((x,i)=>i===0||years[i-1]>=x),'date sorting');
     }
     if(path==='timeline.html'){
-     assert.equal(await page.locator('.career-row').count(),12,'career overview rows');
-     const barBounds=await page.locator('.career-bar').evaluateAll(bars=>bars.map(b=>{const r=b.getBoundingClientRect(),t=b.parentElement.getBoundingClientRect();return {height:r.height,inside:r.top>=t.top-1&&r.bottom<=t.bottom+1};}));assert.equal(barBounds.length,12);assert(barBounds.every(b=>b.height<=20&&b.inside),'all career bars contained in their own horizontal row');
+     assert.equal(await page.locator('.career-row').count(),22,'career overview rows');
+     const barBounds=await page.locator('.career-bar').evaluateAll(bars=>bars.map(b=>{const r=b.getBoundingClientRect(),t=b.parentElement.getBoundingClientRect();return {height:r.height,inside:r.top>=t.top-1&&r.bottom<=t.bottom+1};}));assert.equal(barBounds.length,22);assert.equal(await page.locator('.career-group').count(),3);assert(barBounds.every(b=>b.height<=20&&b.inside),'all career bars contained in their own horizontal row');
      for(const row of await page.locator('[data-milestone]').all()){
       const toggle=row.locator('.milestone-toggle'),preview=row.locator('.milestone-preview'),img=preview.locator('img');
       if(await toggle.isVisible()){await toggle.click();assert(await preview.isVisible(),'mobile timeline preview');assert.equal(await toggle.getAttribute('aria-expanded'),'true');}

@@ -78,3 +78,21 @@
 .peg-filter select{min-height:44px;border-radius:var(--corner)}
 @supports(corner-shape:squircle){.peg-board,.peg-tool,.tool-plate,.peg-filter select{corner-shape:squircle}}
 @media(max-width:720px){.peg-board{padding:36px 10px 18px;gap:18px 8px}.peg-tool{grid-template-rows:minmax(75px,1fr) auto}.peg-tool svg{width:min(100%,150px)}.peg-tool .tool-plate{padding:7px 6px}.peg-tool .tool-proof{font-size:.68rem}}
+
+/* Workshop elevation: functional tool wall above a fixed workbench and three rolling cabinets. */
+.workshop-scene{background:linear-gradient(160deg,#313638,#181b1d 65%);border:1px solid #4c5356;border-radius:var(--corner);overflow:hidden;padding:14px 14px 0;position:relative;isolation:isolate;box-shadow:0 14px 28px #0003}
+.workshop-wall{height:clamp(10px,2vw,24px);background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#080a0b 25%,transparent calc(25% + 1px) 25.1%);border-bottom:1px solid #4c5356}
+.workshop-scene .peg-board{border-radius:8px 8px 0 0;box-shadow:inset 0 0 0 5px #111517,inset 0 12px 26px #fff1,inset 0 -18px 25px #0005}
+.workshop-bench{position:relative;pointer-events:none}
+.bench-top{height:clamp(15px,2.2vw,28px);background:linear-gradient(#8b8e90 0,#555b5e 12%,#1b1f21 18%,#25292b 70%,#8a9396 75%,#222729 83%,#101416 100%);border:1px solid #555d60;box-shadow:0 5px 8px #0009;position:relative;z-index:1;margin-inline:-5px}
+.bench-cabinets{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:10px;padding:5px 7px 0;background:#111416}
+.bench-cabinet{display:grid;grid-template-rows:repeat(5,1fr) 17px;gap:4px;padding:8px 7px 0;border:1px solid #41474a;background:linear-gradient(100deg,#141719,#24292b 60%,#101315);box-shadow:inset 1px 1px #7773,3px 3px 5px #0008;height:clamp(118px,17vw,218px)}
+.bench-cabinet.cabinet-1{grid-template-rows:repeat(4,1fr) 17px}
+.bench-drawer{position:relative;border:1px solid #373d40;background:linear-gradient(#313638,#161a1c 85%,#111416);box-shadow:inset 0 1px #6e77794d,0 2px 3px #0009;border-radius:2px}
+.bench-drawer::before{content:"";position:absolute;left:7%;right:7%;top:15%;height:clamp(3px,.5vw,6px);border-radius:1px;background:linear-gradient(#e1e6e7,#8d9699 35%,#555d61 70%,#23282a);box-shadow:0 2px 3px #000b}
+.bench-feet{position:relative}
+.bench-feet::before,.bench-feet::after{content:"";position:absolute;bottom:0;width:17px;height:16px;background:radial-gradient(circle,#333a3d 17%,#7e888b 20%,#292f32 35%,#0d0f10 67%,#444a4d 72%,#0c0f10 78%);border-radius:50%}
+.bench-feet::before{left:8%}.bench-feet::after{right:8%}
+.bench-floor{height:clamp(15px,3vw,36px);background:radial-gradient(ellipse at 50% 0,#030405b3,transparent 75%),linear-gradient(#3b3f40,#262a2b)}
+@media(max-width:720px){.workshop-scene{padding:6px 6px 0}.bench-cabinets{gap:5px;padding-inline:3px}.bench-cabinet{padding-inline:3px;height:108px}.workshop-scene .peg-board{padding-inline:8px}}
+@supports(corner-shape:squircle){.workshop-scene{corner-shape:squircle}}

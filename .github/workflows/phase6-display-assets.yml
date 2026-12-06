@@ -1,0 +1,44 @@
+name: Phase 6 display asset build
+on:
+  push:
+    branches: [main]
+    paths: [scripts/build_display_assets.py, .github/workflows/phase6-display-assets.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install Pillow cairosvg
+      - run: npm install --no-save --no-package-lock esbuild playwright axe-core
+      - run: python scripts/build_display_assets.py && python scripts/audit_site.py
+      - run: npx playwright install --with-deps chromium
+      - name: Validate generated display assets
+        run: |
+          python -m http.server 8000 > /tmp/portfolio-server.log 2>&1 &
+          sleep 2
+          node scripts/browser_audit.cjs
+          node scripts/review_audit.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase6-performance-report
+          path: |
+            performance-report.json
+            audit-screenshots/
+      - name: Stage validated output for review
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/responsive '*.html' projects '*.min.js' '*.min.css'
+          git diff --cached --quiet || git commit -m "Generate responsive display assets and minified production references"
+          git push origin HEAD:refs/heads/phase6-optimized-${{ github.run_id }}

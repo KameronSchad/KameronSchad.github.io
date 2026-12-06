@@ -1,8 +1,8 @@
 # Portfolio visual and performance refinement — master checklist
 
-Updated 2026-12-06 · Iteration 5
+Updated 2026-12-06 · Iteration 6
 
-**Status: 56/80 implemented in source; Phase 5 browser and visual validation pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
+**Status: 61/83 implemented in source; Phase 6 verification pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
 
 ## Design constraints
 
@@ -55,6 +55,7 @@ Updated 2026-12-06 · Iteration 5
 - [x] Add Gantt-style career overview using documented date periods
 - [ ] Confirm precise start/end dates for career overview with Kameron (deferred at user request)
 - [x] Correct Gantt milestone class collision and constrain every bar to its own row
+- [x] Group career overview into work, education/classes and projects
 
 ## Phase 4 — Individual project pages
 
@@ -77,6 +78,8 @@ Updated 2026-12-06 · Iteration 5
 
 - [x] Refine About page layout
 - [x] Improve skills pegboard visual consistency
+- [x] Extend the tool wall into a workshop with bench and cabinets
+- [x] Correct CNC wording to basic three-axis wood routing; no metal CNC machining claim
 - [x] Improve coursework presentation
 - [x] Refine personal photography section
 - [x] Improve Experience page timeline
@@ -84,20 +87,20 @@ Updated 2026-12-06 · Iteration 5
 - [x] Improve mobile resume accessibility
 - [x] Refine settings page
 - [x] Keep clockwork interaction as optional Easter egg
-- [x] Prevent decorative interactions from interfering with navigation
+- [ ] Verify site-wide hidden clockwork does not interfere with ordinary navigation (site-wide function restored at user request)
 
 ## Phase 6 — Performance
 
 - [ ] Create responsive image sizes
 - [ ] Optimize photo-based SVG assets
 - [ ] Optimize large CFD field previews
-- [ ] Audit eager versus lazy image loading
+- [x] Audit eager versus lazy image loading
 - [ ] Verify deferred video loading
 - [ ] Verify deferred 3D model loading
-- [ ] Split shared JavaScript into focused modules
+- [x] Split shared JavaScript into focused modules
 - [ ] Consolidate overlapping CSS definitions
 - [ ] Minify production assets
-- [ ] Audit unused and duplicate assets
+- [x] Audit unused and duplicate assets (inventory reviewed; retain originals and historical assets)
 - [ ] Verify hidden-tab animation suspension
 - [ ] Verify reduced-motion behavior
 
@@ -155,3 +158,13 @@ Updated 2026-12-06 · Iteration 5
 - Experience dates aligned to one rail, leadership separated; contact sharing made secondary; mobile resume accessible without opening menu; settings controls refined.
 - Clockwork preserved in dedicated settings inspection panel only. Other hardware stays decorative and cannot intercept clicks or keyboard navigation. Existing compositor remains deferred until intentionally activated; reset and Escape remain available. Phase 6 covers performance details.
 - Automated tests added for Gantt bar bounds, standalone figure proportions, pegboard filters, mobile resume, and isolated fastener interactions. Phase 5 regression and deployment pending; fresh visual review remains open.
+
+## Iteration 6 notes
+
+- Phase 5 deployed but browser checks failed on scene-shop figure fit. Removed conflicting portrait sizing rules for fitted figures; retest pending.
+- Corrected CNC wording on home, About and Experience: basic 3-axis wood routing only; manual shop experience separate. Published resume/PDF wording not inspected in this pass.
+- Workshop CSS adds workbench, drawer cabinets, casters and floor; 12 tool links retained. Not photographic.
+- Career overview spans 2022–2028 and groups documented work/leadership, education/terms and projects. Exact dates deferred.
+- Restored Phase 4 site-wide fastener behavior and settings demo; hidden shortcut/reset preserved; compositor deferred until activation.
+- Split core and mechanical JS, extracted original runtime CSS into cacheable stylesheet preserving cascade order. Further safe CSS deduplication remains open. Rocket point viewer waits until near viewport; removed speculative mesh prefetch. Detailed rocket CAD starts on request. Added hidden-tab/reduced-motion safeguards; tests pending.
+- Responsive variants, photo-SVG/CFD derivatives and minification remain open until generated assets are verified. No originals removed.

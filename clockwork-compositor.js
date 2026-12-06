@@ -16,7 +16,7 @@ export function createClockworkCompositor(){
  const worldSeed=typeof crypto!=='undefined'&&crypto.getRandomValues?crypto.getRandomValues(new Uint32Array(1))[0]:Math.floor(Math.random()*4294967296);
  const nativeScroll=typeof CSS!=='undefined'&&CSS.supports('animation-timeline: scroll(root block)');
  let worker=null,local=null,ready=false,failed=false,loading=false,inFlight=null,generation=0,light=theme(),width=0,lastScroll=0,maxScroll=0,workTimer=0,pumpTimer=0,epoch=document.timeline.currentTime||performance.now(),motion=false,disposed=false;
- const activeMotion=()=>document.documentElement.dataset.motion!=='reduce'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const activeMotion=()=>!document.hidden&&document.documentElement.dataset.motion!=='reduce'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  function release(key){const e=assets.get(key);if(!e)return;e.refs=Math.max(0,e.refs-1);if(!e.refs&&!e.data&&pending.has(key)){pending.delete(key);assets.delete(key);}}
  function trim(){
   const unused=[...assets.entries()].filter(([k,e])=>!e.refs&&e.data&&k.startsWith('t:')).sort((a,b)=>a[1].used-b[1].used);
@@ -52,7 +52,7 @@ export function createClockworkCompositor(){
   }catch(e){fallback(g);}
  }
  function pump(){
-  if(!ready||failed||disposed||inFlight)return;
+  if(!ready||failed||disposed||inFlight||document.hidden)return;
   // Even asset baking can contend for the GPU. Pause the queue while the page is moving.
   if(performance.now()-lastScroll<180){if(!pumpTimer)pumpTimer=setTimeout(()=>{pumpTimer=0;pump();},190);return;}
   const next=[...pending.values()].sort((a,b)=>a.priority-b.priority)[0];if(!next)return;
@@ -271,7 +271,7 @@ export function createClockworkCompositor(){
    // Offscreen tiles may be cached but do not need moving compositor layers.
    for(const [i,t] of p.tiles){
     const top=i*SPAN+offset-sy,bottom=top+SPAN;
-    const active=exposed.length>0&&(p.layer===-2?bottom>=-1500&&top<=h+1500:bottom>=-240&&top<=h+240);
+    const active=!document.hidden&&exposed.length>0&&(p.layer===-2?bottom>=-1500&&top<=h+1500:bottom>=-240&&top<=h+240);
     if(t.active!==active){
      t.active=active;t.node.classList.toggle('clockwork-tile-idle',!active);
     }
@@ -332,10 +332,10 @@ export function createClockworkCompositor(){
  function scroll(){if(!items.length&&!warmItems.length)return;lastScroll=performance.now();if(!nativeScroll)updateTransforms();schedule();}
  function resize(){layout(items,true);}
  const observer=new MutationObserver(()=>layout(items,true));observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-motion']});
- window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('resize',resize,{passive:true});
+ window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('resize',resize,{passive:true});const visibility=()=>{layout(items,true);if(!document.hidden)pump();};document.addEventListener('visibilitychange',visibility);
  const media=matchMedia('(prefers-reduced-motion: reduce)');media.addEventListener('change',resize);
  function sync(next,warm=[]){items=next;warmItems=warm;layout(items,true);}
- function destroy(){disposed=true;clearTimeout(workTimer);observer.disconnect();media.removeEventListener('change',resize);window.removeEventListener('scroll',scroll);window.removeEventListener('resize',resize);resetAssets();views.clear();}
+ function destroy(){disposed=true;clearTimeout(workTimer);observer.disconnect();media.removeEventListener('change',resize);window.removeEventListener('scroll',scroll);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);resetAssets();views.clear();}
  // Only material that can cover the exposed viewport holds a panel in
  // place. Farther prefetch tiles can finish in the background.
  function revealReadiness(rect,bulk=false){

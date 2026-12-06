@@ -53,7 +53,7 @@
 .assembly-labels,.machine-explorer .assembly-labels svg {position:absolute;inset:0;width:100%;height:100%;margin:0;max-width:none;pointer-events:none}
 .assembly-labels path {fill:none;stroke:#aec2c9;stroke-width:1;vector-effect:non-scaling-stroke}
 .assembly-labels circle {fill:#84d8cb;stroke:#162936;stroke-width:1;vector-effect:non-scaling-stroke}
-.machine-explorer .assembly-labels button,.machine-explorer .whole-machine {position:absolute;z-index:1;pointer-events:auto;padding:.27rem .47rem;border:1px solid #627881;border-radius:5px;background:#142430;color:#e1eeef;font-size:clamp(.62rem,.85vw,.77rem);font-weight:650;line-height:1.3}
+.machine-explorer .assembly-labels button,.machine-explorer :is(.whole-machine,.part-demo) {position:absolute;z-index:1;pointer-events:auto;padding:.27rem .47rem;border:1px solid #627881;border-radius:5px;background:#142430;color:#e1eeef;font-size:clamp(.62rem,.85vw,.77rem);font-weight:650;line-height:1.3}
 .machine-explorer .assembly-labels button {transform:translateY(-50%)}
 .callout-left {left:10px}.callout-right {right:10px}
 .machine-explorer .whole-machine {top:.6rem;left:.6rem}
@@ -61,7 +61,7 @@
 .explorer-stage {container-type:inline-size}
 @container(max-width:529px){.assembly-labels{display:none}}
 @media(max-width:760px){.machine-explorer .assembly-spec img{max-height:310px}.machine-explorer .assembly-spec{display:grid}.machine-explorer .explorer-panel{gap:.55rem}}
-:root[data-theme=light] .machine-explorer .assembly-labels button,:root[data-theme=light] .machine-explorer .whole-machine {color:#173c49!important;background:#f5fbfa!important;border-color:#6a8c95}
+:root[data-theme=light] .machine-explorer .assembly-labels button,:root[data-theme=light] .machine-explorer :is(.whole-machine,.part-demo) {color:#173c49!important;background:#f5fbfa!important;border-color:#6a8c95}
 
 @media(min-width:761px){
   .machine-explorer .explorer-stage {grid-area:1/1}
@@ -73,3 +73,21 @@
 .machine-motion button {min-width:8rem}
 @media(min-width:761px){.machine-explorer .machine-motion{grid-area:2/1/3/3}.machine-explorer .assembly-spread{grid-area:3/1/4/3}}
 @media(max-width:760px){.machine-motion{grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}.machine-motion button{grid-column:1/-1;justify-self:start}}
+
+.assembly-labels {transition:opacity .22s ease}
+.assembly-labels.returning {opacity:0;visibility:hidden;transition:none}
+.assembly-labels path {stroke-opacity:.84}
+@media(prefers-reduced-motion:reduce){.assembly-labels{transition:none}}
+:root[data-motion=reduce] .assembly-labels {transition:none}
+
+.machine-explorer .part-demo {top:.6rem;right:.6rem}
+.machine-explorer .part-demo:is(:hover,:focus-visible) {border-color:var(--accent)}
+.assembly-labels path {stroke-linejoin:round;stroke-linecap:round;stroke-width:1.3}
+.assembly-labels circle {r:5px;stroke-width:2}
+.assembly-labels .active path {stroke:#70ded0;stroke-opacity:1;stroke-width:2}
+.assembly-labels .active circle {r:7px;fill:#affff3}
+:root[data-theme=light] .assembly-labels path {stroke:#254550}
+:root[data-theme=light] .assembly-labels .active path {stroke:#007a73}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=reduce]) .assembly-labels :is(path,circle) {transition:stroke .16s,r .18s,stroke-width .16s}
+}

@@ -1,33 +1,47 @@
-import {createStrings, crankRadius} from './claw-routing.js';
+import {createStrings, crankRadius} from './claw-routing.js?v=3';
 // The model is baked from the April 30 SolidWorks assembly in its assembly frame. The gripper is posed to match the built machine.
 const vertex = `
   attribute vec3 position, normal;
   attribute float strand;
   varying float along;
   uniform vec3 right, up, eye, center, travel, spinAxis, pivot;
-  uniform vec2 spin;
+  uniform vec2 spin,stretch;
   uniform vec3 paneNormal;
   varying float cutEdge;
   uniform vec2 scale, pan;
-  varying vec3 surface;
+  varying vec3 surface, localPoint, face;
   vec3 rotatePart(vec3 v) {
     return v*spin.x + cross(spinAxis,v)*spin.y + spinAxis*dot(spinAxis,v)*(1.-spin.x);
   }
   void main() {
-    along = strand;
+    along = strand;localPoint = position;face = normal;
     cutEdge = length(cross(paneNormal,normal));
-    vec3 p = rotatePart(position-pivot) + pivot + travel - center;
+    vec3 posed=position;posed.y+=(position.y-stretch.x)*stretch.y;
+    vec3 p = rotatePart(posed-pivot) + pivot + travel - center;
     vec3 n = rotatePart(normal);
     gl_Position = vec4(dot(p,right)*scale.x + pan.x, dot(p,up)*scale.y + pan.y, -dot(p,eye)*.12, 1.);
     surface = vec3(dot(n,right),dot(n,up),dot(n,eye));
   }`;
 const fragment = `
   precision mediump float;
-  varying vec3 surface;
+  varying vec3 surface, localPoint, face;
   uniform vec4 color;
   varying float cutEdge;
   varying float along;
-  uniform float picking;
+  uniform float picking, wood;
+  // Continuous long grain on the rails, with finer alternating plies on the sawn edges.
+  float grain(vec3 p){
+    bool side=abs(face.x)>.7;
+    float alongBoard=side?p.z:p.x;
+    float across=abs(face.y)>.7?p.z:p.y;
+    vec2 knot=vec2((alongBoard-.31)*3.6,(across+.852)*19.);
+    float swirl=1./(1.+dot(knot,knot));
+    float arc=across*133.+1.35*sin(4.6*alongBoard+across*9.)+.32*sin(alongBoard*13.+across*18.)+4.5*swirl;
+    arc+=.42*sin(arc*1.21+.52*sin(alongBoard*22.));
+    float bands=sin(arc)+.34*sin(arc*2.03)+.16*sin(arc*5.7);
+    float fibers=sin(3.1*arc+sin(8.*alongBoard)+.42*sin(20.*alongBoard+arc*.7));
+    return 1.-.083*swirl+.034*bands+.023*fibers-.063*pow(max(0.,sin(arc+.4*bands)),8.);
+  }
   void main() {
     if (picking > .5) { gl_FragColor = color; return; }
     vec3 n = normalize(surface);
@@ -39,6 +53,7 @@ const fragment = `
     float braid = smoothstep(.76,.88,fract(along));
     vec3 finish = mix(color.rgb,vec3(.96,.94,.83),.72*braid)*(.57+.55*key)
       +vec3(.11,.14,.16)*rim+vec3(.102)*highlight;
+    if(wood>.5)finish*=grain(localPoint);
     // Light catches the narrow machined edges of the transparent sheets.
     gl_FragColor = vec4(mix(finish,vec3(.62,.84,.88),cutEdge),min(1.,color.a*(1.+5.*cutEdge)));
   }`;
@@ -50,22 +65,22 @@ const separation={
   winch:[.38,.85,.16],claw:[0,-.20,.30],'plexiglass-1':[0,0,.42],'plexiglass-2':[.42,0,0],
   'plexiglass-3':[0,0,-.42],'plexiglass-4':[-.42,0,0],'plexiglass top-1':[0,1.26,0]
 };
-const home = {yaw:.62, pitch:.31, zoom:1, center:[0,0,0]};
+const home = {yaw:-.56, pitch:.29, zoom:1, center:[0,0,0]};
 const views = {
   overview:home,frame:{yaw:.54,pitch:.23,zoom:1.06,center:[0,.12,0]},
   enclosure:{yaw:.58,pitch:.39,zoom:.97,center:[0,.15,0]},
-  base:{yaw:.41,pitch:.50,zoom:1.35,center:[0,-.72,.13]},
-  tension:{yaw:1.46,pitch:.86,zoom:2.25,center:[.78,-.8,-.33]},
+  base:{yaw:.22,pitch:.28,zoom:4.13,center:[.334,-.85,.965]},
+  tension:{yaw:-1.53,pitch:.43,zoom:5.25,center:[.73,-.808,-.33]},
   gantry:{yaw:.48,pitch:.7,zoom:1.34,center:[0,.63,.02]},
   cranks:{yaw:1.12,pitch:.26,zoom:1.95,center:[.92,-.6,.14]},
-  winch:{yaw:.74,pitch:.38,zoom:3.0,center:[.12,.78,.12]},
-  claw:{yaw:.29,pitch:.11,zoom:3.40,center:[.11,.17,.17]}
+  winch:{yaw:.43,pitch:.32,zoom:5.1,center:[.145,.88,.16]},
+  claw:{yaw:-.51,pitch:.105,zoom:4.02,center:[.17726,.213,.18]}
 };
 const blend=(a,b,t)=>a+(b-a)*t;
-const smooth=t=>t*t*(3-2*t);
+
 function between(a,b,t) {
   const arc=Math.atan2(Math.sin(b.yaw-a.yaw),Math.cos(b.yaw-a.yaw));
-  return {yaw:a.yaw+arc*t,pitch:blend(a.pitch,b.pitch,t),zoom:blend(a.zoom,b.zoom,t),
+  return {yaw:a.yaw+arc*t,pitch:blend(a.pitch,b.pitch,t),zoom:Math.exp(blend(Math.log(a.zoom),Math.log(b.zoom),t)),
     center:a.center.map((x,i)=>blend(x,b.center[i],t))};
 }
 
@@ -90,7 +105,7 @@ function upload(gl,buffer) {
       const extent=pos.max.map((v,i)=>v-pos.min[i]);
       paneNormal[extent.indexOf(Math.min(...extent))]=1;
     }
-    return {group,paneNormal,spin:p.extras?.drive?p.extras:null,offset:separation[mesh.name]||[0,0,0],truck:mesh.name==='truck',position:attr(p.attributes.POSITION),normal:attr(p.attributes.NORMAL),
+    return {group,joint:p.extras?.joint,wood:p.material===4,paneNormal,spin:p.extras?.drive?p.extras:null,offset:separation[mesh.name]||[0,0,0],truck:mesh.name==='truck',position:attr(p.attributes.POSITION),normal:attr(p.attributes.NORMAL),
       index:attr(p.indices),rgb:mat.slice(0,3).map(v=>Math.pow(v,1/2.2)),alpha:mat[3],
       middle:pos.min.map((v,i)=>(v+pos.max[i])/2)};
   }));
@@ -116,7 +131,7 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error('Viewer program failed');
     gl.useProgram(program);
-    u=Object.fromEntries(['right','up','eye','center','scale','pan','color','picking','travel','spinAxis','pivot','spin','paneNormal'].map(k=>[k,gl.getUniformLocation(program,k)]));
+    u=Object.fromEntries(['right','up','eye','center','scale','pan','color','picking','travel','spinAxis','pivot','spin','paneNormal','wood','stretch'].map(k=>[k,gl.getUniformLocation(program,k)]));
     attrs=['position','normal','strand'].map(k=>gl.getAttribLocation(program,k));
     attrs.slice(0,2).forEach(a=>gl.enableVertexAttribArray(a));
     routing=createStrings(gl);
@@ -125,8 +140,50 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
     gl.clearColor(0,0,0,0);
   }
   setup();
-  let current=home,selection='overview',cut=0,tween=null,raf=0,drag=null,visible=true,gantryX=0,gantryZ=0,exploded=0;
+  let current={...home},selection='overview',cut=0,tween=null,raf=0,drag=null,visible=true,gantryX=0,gantryZ=0,exploded=0;
   let xPosition=0,depthPosition=0,lowering=0;
+  // Display-only offsets. Manual coordinates and the schematic never receive a demo pose.
+  const rest={x:0,z:0,lift:0,jaw:0,shoe:0,pump:0,valve:0,glass:0};
+  const demo={...rest};
+  let playing=false,elapsed=0,returning=null,overview=null,hover='';
+  function stopDemo(){
+    playing=false;
+    if(reduced()){Object.assign(demo,rest);returning=null;}
+    else if(!returning&&Object.values(demo).some(Boolean))returning={start:performance.now(),pose:{...demo}};
+    schedule();
+  }
+  function demonstrate(now,dt){
+    if(reduced()){Object.assign(demo,rest);playing=false;returning=null;return;}
+    if(returning){
+      const u=Math.min(1,Math.max(0,(now-returning.start)/450)),k=1-u*u*(3-2*u);
+      for(const key in demo)demo[key]=returning.pose[key]*k;
+      if(u===1)returning=null;
+      return;
+    }
+    if(!playing||cut)return;
+    elapsed+=dt;
+    const t=Math.max(0,elapsed-450)*.001,pulse=w=>.5-.5*Math.cos(w*t);
+    switch(selection){
+      case 'gantry': case 'cranks': case 'frame':
+        demo.x=((xPosition>-.145?-.46:.46)-xPosition-.145)*pulse(1.36);
+        demo.z=((depthPosition>-.076?-.4:.4)-depthPosition-.076)*pulse(1.04);
+        break;
+      case 'winch':demo.lift=((lowering>.33?.045:.56)-lowering)*pulse(1.75);break;
+      case 'tension':demo.shoe=-.106*pulse(1.9);break;
+      case 'claw':demo.jaw=.36*pulse(2.08);break;
+      case 'base':
+        demo.pump=.048*pulse(5.4);demo.valve=-.88*pulse(1.35);demo.jaw=.36*pulse(1.35);break;
+      case 'enclosure':demo.glass=.30*(1-exploded)*pulse(1.6);break;
+    }
+  }
+  let orbitGoal=null,lastFrame=0,pan=[0,0];
+  function target(){
+    const view=selection==='overview'&&overview?overview.view:views[selection], key={cranks:'cranks-right',tension:'tension-right',enclosure:'plexiglass top-1'}[selection]||selection;
+    const offset=separation[key]||[0,.36,0];
+    const follow=selection==='claw'?[xPosition+demo.x,-lowering-demo.lift,depthPosition+demo.z]:selection==='winch'?[xPosition+demo.x,0,depthPosition+demo.z]:
+      selection==='gantry'?[0,0,depthPosition+demo.z]:[0,0,0];
+    return {...view,center:view.center.map((v,i)=>v+offset[i]*exploded+follow[i])};
+  }
   function draw(pick=false){
     if(gl.isContextLost()||!canvas.clientWidth)return;
     const dpr=Math.min(window.devicePixelRatio||1,1.75);
@@ -138,48 +195,65 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
     const eye=[sy*cp,sp,cy*cp];
     gl.uniform3fv(u.right,[cy,0,-sy]);gl.uniform3fv(u.up,[-sy*sp,cp,-cy*sp]);gl.uniform3fv(u.eye,eye);
     const spread=exploded*(1-cut);
-    const focusOffset=separation[{cranks:'cranks-right',tension:'tension-right',enclosure:'plexiglass top-1'}[selection]||selection]||[0,.36,0];
-    const dx=blend(xPosition,gantryX,cut),dz=blend(depthPosition,gantryZ,cut),drop=lowering*(1-cut);
+    const dx=blend(xPosition+demo.x,gantryX,cut),dz=blend(depthPosition+demo.z,gantryZ,cut),drop=(lowering+demo.lift)*(1-cut);
     function travel(group){
-      if(group==='claw')return [dx,-drop,dz];
+      if(group==='claw')return [dx+.06392,-drop,dz];
       if(group==='winch'||group==='truck')return [dx,0,dz];
       if(group==='gantry')return [0,0,dz];
       return [0,0,0];
     }
-    const follow=travel(selection);
-    const center=camera.center.map((v,i)=>v+focusOffset[i]*spread+follow[i]*(1-cut));
+    const center=camera.center;
     gl.uniform3fv(u.center,center);
     const fit=camera.zoom/(1+.50*spread);
     // At the end of the cut the top rails fill the same window as the schematic's rails.
     const scale=[blend(.49*fit,.95,cut),blend(.49*fit*w/h,.90,cut)];
     gl.uniform2fv(u.scale,scale);
-    routing.update(spread,dx,dz,drop);
+    routing.update(spread,dx,dz,drop,demo.shoe*(1-cut));
     if(!pick&&onProject&&selection==='overview'&&cut===0){
       onProject((point,group)=>{
         const t=travel(group);
         const [x,y,z]=point.map((v,i)=>v+t[i]+(separation[group]?.[i]||0)*spread-center[i]);
-        return [(1+(x*cy-z*sy)*scale[0])/2,(1-(-x*sy*sp+y*cp-z*cy*sp)*scale[1])/2];
-      });
+        return [(1+pan[0]+(x*cy-z*sy)*scale[0])/2,(1-pan[1]-(-x*sy*sp+y*cp-z*cy*sp)*scale[1])/2];
+      },tween!==null);
     }
-    gl.uniform2f(u.pan,0,blend(0,.073,cut));gl.uniform1f(u.picking,pick?1:0);
+    gl.uniform2f(u.pan,pan[0]*(1-cut),blend(pan[1],.073,cut));gl.uniform1f(u.picking,pick?1:0);
     const solid=meshes.filter(m=>m.alpha===1);
     const depth=m=>m.middle.reduce((sum,v,i)=>sum+v*eye[i],0);
     const panes=meshes.filter(m=>m.alpha<1).sort((a,b)=>depth(a)-depth(b));
     gl.disable(gl.BLEND);
     const angles={'cranks-left':-(dx+dz)/crankRadius,'cranks-right':(dx-dz)/crankRadius,
       rail:dz,carriage:-dx,lift:drop};
+    // Solve each link from the finger angle and its invariant pin-to-pin length.
+    const a=demo.jaw*(1-cut),c=Math.cos(a),sn=Math.sin(a);
+    const reach=.04875+.07315*c-.1642*sn;
+    const rise=Math.sqrt(.1219**2+.05945**2-reach**2);
+    const head=.15305-rise+.07315*sn+.1642*c-.2578;
+    const link=Math.atan2(rise,reach)-Math.atan2(.05945,.1219);
+    const joints={
+      jawL:[a,.00225,.2578,head],jawR:[-a,.22445,.2578,head],
+      linkL:[link,.05085,.15305,0],linkR:[-link,.17585,.15305,0],
+      head:[0,0,0,head],rod:[0,0,0,0,.293,-head/.026],
+      band:[0,0,0,0,.419,-head/.163],shoe:[0,0,0,demo.shoe],
+      pump:[0,0,0,-demo.pump],spring:[0,0,0,0,-.777,-demo.pump/.075],
+      valve:[demo.valve,.543,-.864,0]
+    };
     function part(m){
-      const id=groups.indexOf(m.group);
+      const id=groups.indexOf(m.group);gl.uniform1f(u.wood,m.wood?1:0);
       const t=m.flexible?[0,0,0]:travel(m.truck?'truck':m.group);
-      gl.uniform3f(u.travel,m.offset[0]*spread+t[0],m.offset[1]*spread+t[1],m.offset[2]*spread+t[2]);
-      if(m.spin){
+      const j=joints[m.joint],apart=spread+(m.group==='enclosure'?demo.glass*(1-cut):0);
+      gl.uniform3f(u.travel,m.offset[0]*apart+t[0],m.offset[1]*apart+t[1]+(j?j[3]*(1-cut):0),m.offset[2]*apart+t[2]);
+      gl.uniform2f(u.stretch,j?.[4]||0,(j?.[5]||0)*(1-cut));
+      if(j){
+        gl.uniform3f(u.spinAxis,0,0,1);gl.uniform3f(u.pivot,j[1],j[2],0);
+        gl.uniform2f(u.spin,Math.cos(j[0]),Math.sin(j[0]));
+      }else if(m.spin){
         const a=angles[m.spin.drive]*(m.spin.scale??1);
         gl.uniform3fv(u.spinAxis,m.spin.axis);gl.uniform3fv(u.pivot,m.spin.pivot);
         gl.uniform2f(u.spin,Math.cos(a),Math.sin(a));
       }else{
         gl.uniform3f(u.spinAxis,0,0,0);gl.uniform3f(u.pivot,0,0,0);gl.uniform2f(u.spin,1,0);
       }
-      const shade=selection==='overview'||selection===m.group?1:.83;
+      const shade=selection==='overview'?(hover===m.group?1.18:1):selection===m.group?1:.83;
       if(pick)gl.uniform4f(u.color,(id+1)/255,0,0,1);
       else{
         const glassOpacity=selection==='enclosure'?.92:selection==='overview'?.52:.12;
@@ -203,22 +277,47 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
   }
   function frame(time){
     raf=0;if(!visible||document.hidden)return;
+    const dt=Math.min(60,Math.max(1,time-lastFrame));lastFrame=time;
+    demonstrate(time,dt);
+    const goal=target();
     if(tween){
-      const t=Math.min(1,(time-tween.start)/330);
-      current=between(tween.from,tween.to,smooth(t));
+      const t=reduced()?1:Math.max(0,Math.min(1,(time-tween.start)/tween.duration));
+      const next=between(tween.from,goal,t*t*t*(10+t*(6*t-15)));
+      if(tween.grabbed){next.yaw=current.yaw;next.pitch=current.pitch;}
+      current=next;
+      if(tween.pan)pan=tween.pan.map((v,i)=>blend(v,tween.endPan[i],t*t*(3-2*t)));
       if(t===1)tween=null;
+    }else current.center=goal.center;
+    if(orbitGoal){
+      const k=reduced()?1:1-Math.exp(-dt/67);
+      current.yaw=blend(current.yaw,orbitGoal.yaw,k);
+      current.pitch=blend(current.pitch,orbitGoal.pitch,k);
+      if(Math.hypot(current.yaw-orbitGoal.yaw,current.pitch-orbitGoal.pitch)<.0003)orbitGoal=null;
     }
-    draw();if(tween)schedule();
+    draw();if(tween||orbitGoal||returning||(playing&&!cut))schedule();
   }
   function schedule(){if(!raf&&visible&&!document.hidden)raf=requestAnimationFrame(frame);}
   const resize=new ResizeObserver(schedule);resize.observe(canvas);
   function focus(part){
-    selection=part;
-    if(reduced()){current=views[part];tween=null;}
-    else tween={from:current,to:views[part],start:performance.now()};
+    stopDemo();hover='';
+    if(selection==='overview'&&part!=='overview')overview={view:{...current,center:home.center},pan:[...pan]};
+    if(selection==='overview'&&part==='overview')overview=null;
+    const endPan=part==='overview'&&overview?overview.pan:[0,0];
+    playing=part!=='overview'&&!reduced();elapsed=0;
+    const view=views[part];
+    const changed=selection!==part||Math.abs(current.yaw-view.yaw)+Math.abs(current.pitch-view.pitch)+Math.hypot(...pan)>.0001;
+    selection=part;orbitGoal=null;
+    if(reduced()||!changed){current=target();tween=null;pan=[...endPan];}
+    else tween={from:current,pan,endPan,start:performance.now(),duration:Math.min(1020,650+150*Math.abs(Math.log(views[part].zoom/current.zoom)))};
     schedule();
   }
-  function orbit(x,y){tween=null;current={...current,yaw:current.yaw+x,pitch:Math.min(1.53,Math.max(-.7,current.pitch+y))};schedule();}
+  function orbit(x,y){
+    const to=orbitGoal||current;
+    orbitGoal={yaw:to.yaw+x,pitch:Math.min(1.53,Math.max(-.7,to.pitch+y))};
+    // Keep the translation and zoom continuous when grabbing a camera in flight.
+    if(tween&&!tween.grabbed){tween={from:current,start:performance.now(),duration:360,grabbed:true};}
+    schedule();
+  }
   canvas.addEventListener('keydown',e=>{
     const delta={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]}[e.key];
     if(delta){e.preventDefault();orbit(...delta);}
@@ -226,13 +325,21 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
   });
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0||!e.isPrimary)return;
-    drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};
+    drag={pan:e.shiftKey,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove',e=>{
     if(!drag||!e.isPrimary)return;
     if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;
-    if(drag.moved){orbit((drag.x-e.clientX)*.009,(e.clientY-drag.y)*.008);drag.x=e.clientX;drag.y=e.clientY;}
+    if(drag.moved){
+      if(drag.pan){
+        const limit=v=>Math.max(-.8,Math.min(.8,v));
+        if(tween)tween.pan=null;
+        pan=[limit(pan[0]+2*(e.clientX-drag.x)/canvas.clientWidth),limit(pan[1]+2*(drag.y-e.clientY)/canvas.clientHeight)];
+        schedule();
+      }else orbit((drag.x-e.clientX)*.008,(e.clientY-drag.y)*.007);
+      drag.x=e.clientX;drag.y=e.clientY;
+    }
   });
   canvas.addEventListener('pointerup',e=>{
     if(!drag||!e.isPrimary)return;
@@ -247,7 +354,7 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();canvas.hidden=true;});
   canvas.addEventListener('webglcontextrestored',()=>{setup();canvas.hidden=false;schedule();});
   document.addEventListener('visibilitychange',schedule);
-  return {focus,redraw:schedule,setPose(x,y,height){
+  return {focus,stopDemo,pauseDemo(paused){playing=!paused&&!reduced();schedule();},highlight(key){hover=key;schedule();},redraw:schedule,setPose(x,y,height){
     // Native drawing axes are X across the beam, Z forward and Y vertically up.
     xPosition=x*.006-.145;depthPosition=-y*.006-.076;lowering=height*.0066;schedule();
   },setExploded(value){exploded=value;schedule();},registerCarriage(x,y){

@@ -10,6 +10,15 @@ const reduce=()=>document.documentElement.dataset.motion==='reduce'||matchMedia(
 let renderer,loading=false,near=false,visible=false,animation=0,progress=0,destination='assembly';
 const labels=stage.querySelector('.assembly-labels');
 const back=stage.querySelector('.whole-machine');
+const demoButton=stage.querySelector('.part-demo');
+function dismissDemo(){
+  renderer?.stopDemo();demoButton.hidden=true;
+}
+demoButton.addEventListener('click',()=>{
+  const paused=demoButton.textContent==='Pause demo';
+  renderer?.pauseDemo(paused);
+  demoButton.textContent=paused?'Resume demo':'Pause demo';
+});
 const spread=root.querySelector('.assembly-spread');
 const slider=spread.querySelector('input');
 const explode=spread.querySelector('button');
@@ -32,7 +41,7 @@ function stopCycle(){
 function runFrame(time){
   motionFrame=0;
   if(!cycle||!visible||document.hidden||root.dataset.view!=='assembly')return;
-  if(cycle.last&&time-cycle.last<32){motionFrame=requestAnimationFrame(runFrame);return;}
+  if(cycle.last&&time-cycle.last<15){motionFrame=requestAnimationFrame(runFrame);return;}
   cycle.time+=cycle.last?Math.min(100,time-cycle.last):0;cycle.last=time;
   const idx=Math.min(cycle.points.length-2,Math.floor(cycle.time/2300));
   const a=cycle.points[idx],b=cycle.points[idx+1],t=Math.min(1,cycle.time/2300-idx),ease=t*t*(3-2*t);
@@ -46,6 +55,7 @@ function resumeCycle(){
   }
 }
 play.addEventListener('click',()=>{
+  dismissDemo();
   if(cycle){
     cycle.paused=!cycle.paused;
     play.textContent=cycle.paused?'Resume motion':'Pause motion';
@@ -59,35 +69,55 @@ play.addEventListener('click',()=>{
   play.textContent='Pause motion';play.setAttribute('aria-pressed','true');resumeCycle();
 });
 for(const input of axes)input.addEventListener('input',()=>{
-  stopCycle();pose[input.dataset.axis]=Number(input.value);poseChanged=true;applyPose();
+  dismissDemo();stopCycle();pose[input.dataset.axis]=Number(input.value);poseChanged=true;applyPose();
 });
 document.addEventListener('visibilitychange',resumeCycle);
 const anchors={
   enclosure:[[0,1,.14],'plexiglass top-1'],gantry:[[-.58,.91,.08],'gantry'],
-  claw:[[.11,.19,.17],'claw'],cranks:[[-1,-.66,.15],'cranks-left'],
-  winch:[[.15,.86,.14],'winch'],frame:[[.85,.05,-.85],'frame'],
-  tension:[[.78,-.8,-.34],'tension-right'],base:[[.53,-.89,.92],'base']
+  claw:[[.113,.258,.224],'claw'],cranks:[[-1,-.66,.15],'cranks-left'],
+  winch:[[.177,.92,.19],'winch'],frame:[[.85,.05,-.85],'frame'],
+  tension:[[.687,-.779944,-.3347],'tension-right'],base:[[.541,-.893,.996],'base']
 };
 const pins=[...labels.querySelectorAll('button')].map((button,index)=>{
   const key=button.dataset.label;
   const leader=labels.querySelector('[data-leader="'+key+'"]');
+  function emphasize(active){
+    leader.classList.toggle('active',active);
+    renderer?.highlight(active?key:'');
+  }
+  button.addEventListener('pointerenter',()=>emphasize(true));
+  button.addEventListener('pointerleave',()=>emphasize(false));
+  button.addEventListener('focus',()=>emphasize(true));
+  button.addEventListener('blur',()=>emphasize(false));
   button.addEventListener('click',()=>{choose(key);back.focus({preventScroll:true});});
   return {button,index,anchor:anchors[key],line:leader.querySelector('path'),dot:leader.querySelector('circle'),left:button.classList.contains('callout-left')};
 });
-function project(projectPoint){
+// Keep a stable rail order, even when projected anchors cross during orbit.
+const rails=[['enclosure','gantry','claw','cranks'],['winch','frame','tension','base']]
+  .map(keys=>keys.map(key=>pins.find(p=>p.button.dataset.label===key)));
+function project(projectPoint,returning){
   if(labels.hidden||stage.clientWidth<530)return;
-  const width=stage.clientWidth,gap=Math.max(36/stage.clientHeight,.105);
+  const width=stage.clientWidth,gap=Math.max(37/stage.clientHeight,.10);
+  labels.classList.toggle('returning',returning);
   const edges=pins.map(pin=>1000*(10+pin.button.offsetWidth)/width);
-  for(const left of [true,false]){
-    const side=pins.filter(pin=>pin.left===left).map(pin=>({...pin,point:projectPoint(...pin.anchor)})).sort((a,b)=>a.point[1]-b.point[1]);
-    let last=.08-gap;
+  for(const side of rails){
+    const points=side.map(pin=>projectPoint(...pin.anchor));
+    const rows=points.map(([,y],i)=>Math.max(.08+i*gap,Math.min(.92-(side.length-1-i)*gap,y)));
+    for(let i=1;i<rows.length;i++){
+      if(rows[i]-rows[i-1]>=gap)continue;
+      // Pool colliding labels at their mean, leaving the leader dots on the real components.
+      let first=i,mean=rows[i]-i*gap;
+      while(first>0&&rows[first-1]-(first-1)*gap>mean){
+        first--;mean+=((rows[first]-first*gap)-mean)/(i-first+1);
+      }
+      for(let j=first;j<=i;j++)rows[j]=mean+j*gap;
+    }
     side.forEach((pin,i)=>{
-      const [x,y]=pin.point;
-      const row=Math.min(.91-(side.length-i-1)*gap,Math.max(last+gap,y));
-      const edge=edges[pin.index],start=left?edge:1000-edge;
-      pin.button.style.top=(row*100)+'%';last=row;
-      pin.line.setAttribute('d',`M${start} ${row*1000}L${x*1000} ${y*1000}`);
-      pin.dot.setAttribute('cx',x*1000);pin.dot.setAttribute('cy',y*1000);
+      const [x,y]=points[i],row=rows[i],edge=edges[pin.index],start=pin.left?edge:1000-edge;
+      const end=x*1000,dy=y*1000,cy=row*1000,mid=start+(end-start)*.16;
+      pin.button.style.top=(row*100)+'%';
+      pin.line.setAttribute('d',`M${start} ${cy} L${mid} ${cy} L${end} ${dy}`);
+      pin.dot.setAttribute('cx',end);pin.dot.setAttribute('cy',dy);
     });
   }
 }
@@ -96,7 +126,11 @@ function controls(){
   motionPanel.hidden=!ready;labels.hidden=!ready||selector.value!=='overview';back.hidden=!ready||selector.value==='overview';spread.hidden=!ready;
 }
 function choose(value){
+  if(cycle)stopCycle();
   selector.value=value;
+  demoButton.hidden=value==='overview'||reduce();
+  demoButton.textContent='Pause demo';
+  labels.classList.toggle('returning',value==='overview'&&!reduce());
   for(const card of root.querySelectorAll('[data-part-info]'))card.hidden=card.dataset.partInfo!==value;
   controls();renderer?.focus(value);
 }
@@ -123,7 +157,7 @@ async function load(){
   if(loading||!near||destination!=='assembly')return;
   loading=true;
   try{
-    const {createAssembly}=await import('./claw-assembly-renderer.js');
+    const {createAssembly}=await import('./claw-assembly-renderer.js?v=3');
     renderer=await createAssembly(canvas,stage.dataset.model,choose,reduce,project);
     canvas.hidden=false;applyPose();controls();renderer.focus(selector.value);paint();
   }catch{
@@ -144,7 +178,7 @@ function paint(){
 function toggle(view,instant=false){
   const leaving=destination;
   if(view!==leaving){
-    stopCycle();
+    dismissDemo();stopCycle();
     if(view==='corexy'&&poseChanged)root.dispatchEvent(new CustomEvent('assemblyposition',{detail:{...pose}}));
     if(leaving==='corexy'){
       const a=Number(root.querySelector('[data-crank=left]').value),b=Number(root.querySelector('[data-crank=right]').value);

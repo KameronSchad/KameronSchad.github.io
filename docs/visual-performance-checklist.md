@@ -1,8 +1,8 @@
 # Portfolio visual and performance refinement — master checklist
 
-Updated 2026-12-06 · Iteration 3
+Updated 2026-12-06 · Iteration 4
 
-**Status: 28/74 implemented in source; Phase 3 browser and visual validation pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
+**Status: 43/77 implemented in source; Phase 4 browser and visual validation pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
 
 ## Design constraints
 
@@ -51,21 +51,24 @@ Updated 2026-12-06 · Iteration 3
 - [x] Improve chronological preview interactions
 
 - [x] Correct timeline preview image loading (all ten assets exist; remove hidden-image lazy loading)
+- [x] Compact project directory opening so project art appears sooner
+- [x] Add Gantt-style career overview using documented date periods
+- [ ] Confirm precise start/end dates for career overview with Kameron
 
 ## Phase 4 — Individual project pages
 
-- [ ] Create consistent case-study header layout
-- [ ] Move compelling imagery higher on mobile
-- [ ] Refine project summary metric layouts
-- [ ] Improve table-of-contents styling
-- [ ] Improve rocket visualization contrast
-- [ ] Refine claw machine explorer presentation
-- [ ] Improve helmet viewer lighting and framing
-- [ ] Standardize engineering chart styling
-- [ ] Improve drawing gallery presentation
-- [ ] Refine photography and video galleries
-- [ ] Standardize figure captions
-- [ ] Improve project-to-project navigation
+- [x] Create consistent case-study header layout
+- [x] Move compelling imagery higher on mobile
+- [x] Refine project summary metric layouts
+- [x] Improve table-of-contents styling
+- [x] Improve rocket visualization contrast
+- [x] Refine claw machine explorer presentation
+- [x] Improve helmet viewer lighting and framing
+- [x] Standardize engineering chart styling
+- [x] Improve drawing gallery presentation
+- [x] Refine photography and video galleries
+- [x] Standardize figure captions
+- [x] Improve project-to-project navigation
 
 ## Phase 5 — Supporting pages and interactions
 
@@ -105,7 +108,7 @@ Updated 2026-12-06 · Iteration 3
 - [ ] Test touch and keyboard interactions
 - [ ] Test slow mobile network conditions
 - [ ] Verify links and downloads
-- [ ] Verify site-wide image decoding and all timeline previews in browser regression
+- [x] Verify site-wide image decoding and all timeline previews in browser regression (Phase 3 workflow passed; continue regression checks)
 - [ ] Capture pristine screenshots of every page
 - [ ] Perform final recruiter first-impression review
 
@@ -131,3 +134,11 @@ Updated 2026-12-06 · Iteration 3
 - Two-column desktop gallery, one-column mobile, 16:10 frames, uncropped technical visuals, larger evidence, compact filter disclosure and search/sort. All ten projects and original metrics retained.
 - Mobile/touch timeline left rail and in-flow previews. All ten assets exist in GitHub; eager loading replaces lazy inside hidden previews. Original live failure not independently reproduced.
 - Browser workflow now decodes local image references across all 18 pages and opens all timeline previews. Verification pending.
+
+## Iteration 4 notes
+
+- Phase 3 regression and deployment passed: https://github.com/KameronSchad/KameronSchad.github.io/actions/runs/47708244722. Static local images and timeline decoding verified in tested states.
+- Directory now uses compact intro, no redundant filter heading, closed focus disclosure by default and smaller spacing; first-viewport artwork assertion added.
+- Career chart shows documented periods, distinguishing month ranges, approximate windows and plans. Exact dates remain open; no invented durations. Existing milestone timeline retained and thumbnail heights explicitly bounded.
+- All ten project openings use original imagery beside title/description and before metrics on mobile. Existing engineering wording, links, data and evidence preserved. Shared figure/chart/drawing frames and pagination updated; rocket point visibility and helmet render lighting/framing tuned; claw explorer interface refined.
+- New workflow verification and visual review pending. No exact Gantt dates added beyond documented periods.

@@ -21,6 +21,8 @@ const assert=require('node:assert/strict');
     assert.equal(await page.locator('.title-block-footer .footer-links a').count(),6,'footer links retained');
     assert(await page.evaluate(()=>getComputedStyle(document.body).backgroundSize==='128px 128px, 128px 128px, 32px 32px, 32px 32px'),'engineering grid spacing');
     await page.screenshot({path:'audit-screenshots/initial-'+width+'-'+path.replaceAll('/','-')+'.png',timeout:10000});
+    if(path==='projects.html'){const r=await page.locator('#project-list .project-card-art').first().boundingBox();assert(r&&r.y<height-80,'project artwork should enter first viewport');}
+    if(path.startsWith('projects/')){const preview=page.locator('.case-opening-media img');assert.equal(await preview.count(),1,'case opening image');const r=await preview.boundingBox();assert(r&&r.y<height-70,'case opening image enters first viewport');}
     if(path==='index.html'){assert(await page.locator('#showcase-rocket').isVisible(),'rocket is default');assert.equal(await page.locator('[data-showcase-select="0"]').getAttribute('aria-pressed'),'true');}
     // Check the first keyboard navigation target and scan WCAG A/AA rules.
     await page.keyboard.press('Tab');
@@ -52,11 +54,12 @@ const assert=require('node:assert/strict');
      assert(years.every((x,i)=>i===0||years[i-1]>=x),'date sorting');
     }
     if(path==='timeline.html'){
+     assert.equal(await page.locator('.career-row').count(),12,'career overview rows');
      for(const row of await page.locator('[data-milestone]').all()){
       const toggle=row.locator('.milestone-toggle'),preview=row.locator('.milestone-preview'),img=preview.locator('img');
       if(await toggle.isVisible()){await toggle.click();assert(await preview.isVisible(),'mobile timeline preview');assert.equal(await toggle.getAttribute('aria-expanded'),'true');}
       else{await row.locator('.milestone-title').focus();assert(await preview.isVisible(),'desktop timeline preview');}
-      await img.evaluate(i=>i.decode());assert(await img.evaluate(i=>i.naturalWidth>0),'timeline image decoded');
+      await img.evaluate(i=>i.decode());assert(await img.evaluate(i=>i.naturalWidth>0),'timeline image decoded');const size=await img.boundingBox();assert(size&&size.height<=220,'bounded timeline thumbnail');
      }
     }
     if(path==='projects/claw-machine.html'){

@@ -91,3 +91,14 @@
 @media(prefers-reduced-motion:no-preference){
   :root:not([data-motion=reduce]) .assembly-labels :is(path,circle) {transition:stroke .16s,r .18s,stroke-width .16s}
 }
+
+/* Phase 4: clarify the existing interactive assembly, no changes to geometry. */
+.machine-explorer .explorer-heading{margin-bottom:16px;gap:12px}
+.machine-explorer .explorer-heading h3{font-size:clamp(1.4rem,2.5vw,2rem);margin:0}
+.machine-explorer .explorer-switch button{min-height:44px;border-radius:var(--corner)}
+.machine-explorer .explorer-stage{border-radius:var(--corner);border-color:var(--line-control);background:radial-gradient(ellipse at 45% 30%,#354957,#101a22 80%)}
+:root[data-theme="light"] .machine-explorer .explorer-stage{background:radial-gradient(ellipse at 45% 30%,#f7fbfc,#d5e0e6 80%)}
+.machine-explorer .explorer-panel{border:1px solid var(--stroke);border-radius:var(--corner);padding:14px;background:var(--panel)}
+.machine-explorer .explorer-controls{gap:12px}
+.machine-explorer .assembly-labels button{font-weight:700}
+@supports(corner-shape:squircle){.machine-explorer :is(.explorer-stage,.explorer-panel,.explorer-switch button){corner-shape:squircle}}

@@ -1,19 +1,32 @@
-import {createStrings} from './claw-routing.js';
+import {createStrings, crankRadius} from './claw-routing.js';
 // The model is baked from the April 30 SolidWorks assembly in its assembly frame. The gripper is posed to match the built machine.
 const vertex = `
   attribute vec3 position, normal;
-  uniform vec3 right, up, eye, center, travel;
+  attribute float strand;
+  varying float along;
+  uniform vec3 right, up, eye, center, travel, spinAxis, pivot;
+  uniform vec2 spin;
+  uniform vec3 paneNormal;
+  varying float cutEdge;
   uniform vec2 scale, pan;
   varying vec3 surface;
+  vec3 rotatePart(vec3 v) {
+    return v*spin.x + cross(spinAxis,v)*spin.y + spinAxis*dot(spinAxis,v)*(1.-spin.x);
+  }
   void main() {
-    vec3 p = position + travel - center;
+    along = strand;
+    cutEdge = length(cross(paneNormal,normal));
+    vec3 p = rotatePart(position-pivot) + pivot + travel - center;
+    vec3 n = rotatePart(normal);
     gl_Position = vec4(dot(p,right)*scale.x + pan.x, dot(p,up)*scale.y + pan.y, -dot(p,eye)*.12, 1.);
-    surface = vec3(dot(normal,right),dot(normal,up),dot(normal,eye));
+    surface = vec3(dot(n,right),dot(n,up),dot(n,eye));
   }`;
 const fragment = `
   precision mediump float;
   varying vec3 surface;
   uniform vec4 color;
+  varying float cutEdge;
+  varying float along;
   uniform float picking;
   void main() {
     if (picking > .5) { gl_FragColor = color; return; }
@@ -21,7 +34,13 @@ const fragment = `
     if (n.z < 0.) n = -n;
     float key = max(dot(n,normalize(vec3(-.45,.72,.7))),0.);
     float rim = pow(1.-abs(n.z),3.);
-    gl_FragColor = vec4(color.rgb*(.63+.43*key)+vec3(.055,.069,.073)*rim,color.a);
+    float highlight = pow(max(dot(n,normalize(vec3(-.28,.46,.84))),0.),28.);
+    // A light tracer in the braid travels with the line as the crank takes it up.
+    float braid = smoothstep(.76,.88,fract(along));
+    vec3 finish = mix(color.rgb,vec3(.96,.94,.83),.72*braid)*(.57+.55*key)
+      +vec3(.11,.14,.16)*rim+vec3(.102)*highlight;
+    // Light catches the narrow machined edges of the transparent sheets.
+    gl_FragColor = vec4(mix(finish,vec3(.62,.84,.88),cutEdge),min(1.,color.a*(1.+5.*cutEdge)));
   }`;
 const groups = ['frame','cranks','gantry','winch','claw','enclosure','base','tension'];
 // Offsets are in normalized model space. The side cranks move out along their shafts.
@@ -66,7 +85,12 @@ function upload(gl,buffer) {
     const pos=doc.accessors[p.attributes.POSITION];
     const mat=doc.materials[p.material].pbrMetallicRoughness.baseColorFactor;
     const group=mesh.name.startsWith('plexiglass')?'enclosure':mesh.name.startsWith('tension-')?'tension':mesh.name.startsWith('cranks-')?'cranks':mesh.name==='truck'?'gantry':mesh.name;
-    return {group,offset:separation[mesh.name]||[0,0,0],truck:mesh.name==='truck',position:attr(p.attributes.POSITION),normal:attr(p.attributes.NORMAL),
+    const paneNormal=[0,0,0];
+    if(mat[3]<1){
+      const extent=pos.max.map((v,i)=>v-pos.min[i]);
+      paneNormal[extent.indexOf(Math.min(...extent))]=1;
+    }
+    return {group,paneNormal,spin:p.extras?.drive?p.extras:null,offset:separation[mesh.name]||[0,0,0],truck:mesh.name==='truck',position:attr(p.attributes.POSITION),normal:attr(p.attributes.NORMAL),
       index:attr(p.indices),rgb:mat.slice(0,3).map(v=>Math.pow(v,1/2.2)),alpha:mat[3],
       middle:pos.min.map((v,i)=>(v+pos.max[i])/2)};
   }));
@@ -92,9 +116,9 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error('Viewer program failed');
     gl.useProgram(program);
-    u=Object.fromEntries(['right','up','eye','center','scale','pan','color','picking','travel'].map(k=>[k,gl.getUniformLocation(program,k)]));
-    attrs=['position','normal'].map(k=>gl.getAttribLocation(program,k));
-    attrs.forEach(a=>gl.enableVertexAttribArray(a));
+    u=Object.fromEntries(['right','up','eye','center','scale','pan','color','picking','travel','spinAxis','pivot','spin','paneNormal'].map(k=>[k,gl.getUniformLocation(program,k)]));
+    attrs=['position','normal','strand'].map(k=>gl.getAttribLocation(program,k));
+    attrs.slice(0,2).forEach(a=>gl.enableVertexAttribArray(a));
     routing=createStrings(gl);
     meshes=upload(gl,model).concat(routing.meshes);
     gl.enable(gl.DEPTH_TEST);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -102,6 +126,7 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
   }
   setup();
   let current=home,selection='overview',cut=0,tween=null,raf=0,drag=null,visible=true,gantryX=0,gantryZ=0,exploded=0;
+  let xPosition=0,depthPosition=0,lowering=0;
   function draw(pick=false){
     if(gl.isContextLost()||!canvas.clientWidth)return;
     const dpr=Math.min(window.devicePixelRatio||1,1.75);
@@ -114,16 +139,25 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
     gl.uniform3fv(u.right,[cy,0,-sy]);gl.uniform3fv(u.up,[-sy*sp,cp,-cy*sp]);gl.uniform3fv(u.eye,eye);
     const spread=exploded*(1-cut);
     const focusOffset=separation[{cranks:'cranks-right',tension:'tension-right',enclosure:'plexiglass top-1'}[selection]||selection]||[0,.36,0];
-    const center=camera.center.map((v,i)=>v+focusOffset[i]*spread);
+    const dx=blend(xPosition,gantryX,cut),dz=blend(depthPosition,gantryZ,cut),drop=lowering*(1-cut);
+    function travel(group){
+      if(group==='claw')return [dx,-drop,dz];
+      if(group==='winch'||group==='truck')return [dx,0,dz];
+      if(group==='gantry')return [0,0,dz];
+      return [0,0,0];
+    }
+    const follow=travel(selection);
+    const center=camera.center.map((v,i)=>v+focusOffset[i]*spread+follow[i]*(1-cut));
     gl.uniform3fv(u.center,center);
     const fit=camera.zoom/(1+.50*spread);
     // At the end of the cut the top rails fill the same window as the schematic's rails.
     const scale=[blend(.49*fit,.95,cut),blend(.49*fit*w/h,.90,cut)];
     gl.uniform2fv(u.scale,scale);
-    routing.update(spread,gantryX*cut,gantryZ*cut);
+    routing.update(spread,dx,dz,drop);
     if(!pick&&onProject&&selection==='overview'&&cut===0){
       onProject((point,group)=>{
-        const [x,y,z]=point.map((v,i)=>v+(separation[group]?.[i]||0)*spread-center[i]);
+        const t=travel(group);
+        const [x,y,z]=point.map((v,i)=>v+t[i]+(separation[group]?.[i]||0)*spread-center[i]);
         return [(1+(x*cy-z*sy)*scale[0])/2,(1-(-x*sy*sp+y*cp-z*cy*sp)*scale[1])/2];
       });
     }
@@ -132,11 +166,19 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
     const depth=m=>m.middle.reduce((sum,v,i)=>sum+v*eye[i],0);
     const panes=meshes.filter(m=>m.alpha<1).sort((a,b)=>depth(a)-depth(b));
     gl.disable(gl.BLEND);
+    const angles={'cranks-left':-(dx+dz)/crankRadius,'cranks-right':(dx-dz)/crankRadius,
+      rail:dz,carriage:-dx,lift:drop};
     function part(m){
       const id=groups.indexOf(m.group);
-      const onCarriage=!m.flexible&&(m.truck||m.group==='winch'||m.group==='claw');
-      gl.uniform3f(u.travel,m.offset[0]*spread+(onCarriage?gantryX*cut:0),
-        m.offset[1]*spread,m.offset[2]*spread+(onCarriage||m.group==='gantry'?gantryZ*cut:0));
+      const t=m.flexible?[0,0,0]:travel(m.truck?'truck':m.group);
+      gl.uniform3f(u.travel,m.offset[0]*spread+t[0],m.offset[1]*spread+t[1],m.offset[2]*spread+t[2]);
+      if(m.spin){
+        const a=angles[m.spin.drive]*(m.spin.scale??1);
+        gl.uniform3fv(u.spinAxis,m.spin.axis);gl.uniform3fv(u.pivot,m.spin.pivot);
+        gl.uniform2f(u.spin,Math.cos(a),Math.sin(a));
+      }else{
+        gl.uniform3f(u.spinAxis,0,0,0);gl.uniform3f(u.pivot,0,0,0);gl.uniform2f(u.spin,1,0);
+      }
       const shade=selection==='overview'||selection===m.group?1:.83;
       if(pick)gl.uniform4f(u.color,(id+1)/255,0,0,1);
       else{
@@ -147,10 +189,17 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
       for(const [i,key] of ['position','normal'].entries()){
         const a=m[key];gl.bindBuffer(gl.ARRAY_BUFFER,a.buffer);gl.vertexAttribPointer(attrs[i],3,a.type,a.normalized,a.stride,0);
       }
+      if(m.strand){
+        gl.enableVertexAttribArray(attrs[2]);
+        gl.bindBuffer(gl.ARRAY_BUFFER,m.strand);
+        gl.vertexAttribPointer(attrs[2],1,gl.FLOAT,false,0,0);
+      }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.index.buffer);gl.drawElements(gl.TRIANGLES,m.index.count,m.index.type,0);
+      if(m.strand)gl.disableVertexAttribArray(attrs[2]);
     }
+    gl.uniform3f(u.paneNormal,0,0,0);
     solid.forEach(part);
-    if(!pick && cut<1){gl.enable(gl.BLEND);gl.depthMask(false);panes.forEach(part);gl.depthMask(true);gl.disable(gl.BLEND);}
+    if(!pick && cut<1){gl.enable(gl.BLEND);gl.depthMask(false);panes.forEach(m=>{gl.uniform3fv(u.paneNormal,m.paneNormal);part(m);});gl.depthMask(true);gl.disable(gl.BLEND);}
   }
   function frame(time){
     raf=0;if(!visible||document.hidden)return;
@@ -198,7 +247,10 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();canvas.hidden=true;});
   canvas.addEventListener('webglcontextrestored',()=>{setup();canvas.hidden=false;schedule();});
   document.addEventListener('visibilitychange',schedule);
-  return {focus,redraw:schedule,setExploded(value){exploded=value;schedule();},registerCarriage(x,y){
+  return {focus,redraw:schedule,setPose(x,y,height){
+    // Native drawing axes are X across the beam, Z forward and Y vertically up.
+    xPosition=x*.006-.145;depthPosition=-y*.006-.076;lowering=height*.0066;schedule();
+  },setExploded(value){exploded=value;schedule();},registerCarriage(x,y){
     // Convert the saved schematic carriage (560 × 430) into the top camera's model units.
     gantryX=(x/280-1)/.95-(381.8-329.5)/360;
     gantryZ=(y/215-1+.073)/.90-(-304.7+332.16)/360;

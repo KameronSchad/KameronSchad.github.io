@@ -13,28 +13,78 @@ const back=stage.querySelector('.whole-machine');
 const spread=root.querySelector('.assembly-spread');
 const slider=spread.querySelector('input');
 const explode=spread.querySelector('button');
+const motionPanel=root.querySelector('.machine-motion');
+const play=motionPanel.querySelector('button');
+const axes=[...motionPanel.querySelectorAll('input')];
+const pose={x:0,y:0,z:0};
+let poseChanged=false,cycle=null,motionFrame=0;
+function applyPose(){
+  for(const input of axes){
+    const value=pose[input.dataset.axis];input.value=String(Math.round(value));
+    input.setAttribute('aria-valuetext',Math.round(value)+' percent');
+  }
+  renderer?.setPose(pose.x,pose.y,pose.z);
+}
+function stopCycle(){
+  cycle=null;cancelAnimationFrame(motionFrame);motionFrame=0;
+  play.textContent='Run motion cycle';play.setAttribute('aria-pressed','false');
+}
+function runFrame(time){
+  motionFrame=0;
+  if(!cycle||!visible||document.hidden||root.dataset.view!=='assembly')return;
+  if(cycle.last&&time-cycle.last<32){motionFrame=requestAnimationFrame(runFrame);return;}
+  cycle.time+=cycle.last?Math.min(100,time-cycle.last):0;cycle.last=time;
+  const idx=Math.min(cycle.points.length-2,Math.floor(cycle.time/2300));
+  const a=cycle.points[idx],b=cycle.points[idx+1],t=Math.min(1,cycle.time/2300-idx),ease=t*t*(3-2*t);
+  for(const key of ['x','y','z'])pose[key]=a[key]+(b[key]-a[key])*ease;
+  poseChanged=true;applyPose();
+  if(idx===cycle.points.length-2&&t===1)stopCycle();else motionFrame=requestAnimationFrame(runFrame);
+}
+function resumeCycle(){
+  if(cycle&&!cycle.paused&&!motionFrame&&visible&&!document.hidden&&root.dataset.view==='assembly'){
+    cycle.last=0;motionFrame=requestAnimationFrame(runFrame);
+  }
+}
+play.addEventListener('click',()=>{
+  if(cycle){
+    cycle.paused=!cycle.paused;
+    play.textContent=cycle.paused?'Resume motion':'Pause motion';
+    play.setAttribute('aria-pressed',String(!cycle.paused));
+    if(cycle.paused){cancelAnimationFrame(motionFrame);motionFrame=0;}else resumeCycle();
+    return;
+  }
+  const start={...pose};
+  cycle={time:0,last:0,points:[start,{x:64,y:54,z:0},{x:64,y:54,z:90},
+    {x:64,y:54,z:0},{x:-92,y:-83,z:0},{x:-92,y:-83,z:46},{x:-92,y:-83,z:0},start]};
+  play.textContent='Pause motion';play.setAttribute('aria-pressed','true');resumeCycle();
+});
+for(const input of axes)input.addEventListener('input',()=>{
+  stopCycle();pose[input.dataset.axis]=Number(input.value);poseChanged=true;applyPose();
+});
+document.addEventListener('visibilitychange',resumeCycle);
 const anchors={
   enclosure:[[0,1,.14],'plexiglass top-1'],gantry:[[-.58,.91,.08],'gantry'],
   claw:[[.11,.19,.17],'claw'],cranks:[[-1,-.66,.15],'cranks-left'],
   winch:[[.15,.86,.14],'winch'],frame:[[.85,.05,-.85],'frame'],
   tension:[[.78,-.8,-.34],'tension-right'],base:[[.53,-.89,.92],'base']
 };
-const pins=[...labels.querySelectorAll('button')].map(button=>{
+const pins=[...labels.querySelectorAll('button')].map((button,index)=>{
   const key=button.dataset.label;
   const leader=labels.querySelector('[data-leader="'+key+'"]');
   button.addEventListener('click',()=>{choose(key);back.focus({preventScroll:true});});
-  return {button,anchor:anchors[key],line:leader.querySelector('path'),dot:leader.querySelector('circle'),left:button.classList.contains('callout-left')};
+  return {button,index,anchor:anchors[key],line:leader.querySelector('path'),dot:leader.querySelector('circle'),left:button.classList.contains('callout-left')};
 });
 function project(projectPoint){
   if(labels.hidden||stage.clientWidth<530)return;
   const width=stage.clientWidth,gap=Math.max(36/stage.clientHeight,.105);
+  const edges=pins.map(pin=>1000*(10+pin.button.offsetWidth)/width);
   for(const left of [true,false]){
     const side=pins.filter(pin=>pin.left===left).map(pin=>({...pin,point:projectPoint(...pin.anchor)})).sort((a,b)=>a.point[1]-b.point[1]);
     let last=.08-gap;
     side.forEach((pin,i)=>{
       const [x,y]=pin.point;
       const row=Math.min(.91-(side.length-i-1)*gap,Math.max(last+gap,y));
-      const edge=1000*(10+pin.button.offsetWidth)/width,start=left?edge:1000-edge;
+      const edge=edges[pin.index],start=left?edge:1000-edge;
       pin.button.style.top=(row*100)+'%';last=row;
       pin.line.setAttribute('d',`M${start} ${row*1000}L${x*1000} ${y*1000}`);
       pin.dot.setAttribute('cx',x*1000);pin.dot.setAttribute('cy',y*1000);
@@ -43,7 +93,7 @@ function project(projectPoint){
 }
 function controls(){
   const ready=renderer&&root.dataset.view==='assembly';
-  labels.hidden=!ready||selector.value!=='overview';back.hidden=!ready||selector.value==='overview';spread.hidden=!ready;
+  motionPanel.hidden=!ready;labels.hidden=!ready||selector.value!=='overview';back.hidden=!ready||selector.value==='overview';spread.hidden=!ready;
 }
 function choose(value){
   selector.value=value;
@@ -75,7 +125,7 @@ async function load(){
   try{
     const {createAssembly}=await import('./claw-assembly-renderer.js');
     renderer=await createAssembly(canvas,stage.dataset.model,choose,reduce,project);
-    canvas.hidden=false;controls();renderer.focus(selector.value);paint();
+    canvas.hidden=false;applyPose();controls();renderer.focus(selector.value);paint();
   }catch{
     root.querySelector('.assembly-hint').textContent='CAD preview · Use the component menu to explore the build.';
   }
@@ -92,6 +142,15 @@ function paint(){
   renderer?.setCut(cut);
 }
 function toggle(view,instant=false){
+  const leaving=destination;
+  if(view!==leaving){
+    stopCycle();
+    if(view==='corexy'&&poseChanged)root.dispatchEvent(new CustomEvent('assemblyposition',{detail:{...pose}}));
+    if(leaving==='corexy'){
+      const a=Number(root.querySelector('[data-crank=left]').value),b=Number(root.querySelector('[data-crank=right]').value);
+      pose.x=(a+b)/2;pose.y=(a-b)/2;applyPose();
+    }
+  }
   destination=view;
   root.dataset.view=view;
   tabs.forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.machineView===view)));
@@ -136,6 +195,6 @@ document.addEventListener('click',e=>{
 window.addEventListener('hashchange',visitHash);
 if('IntersectionObserver' in window){
   new IntersectionObserver(([entry],obs)=>{if(entry.isIntersecting){near=true;load();obs.disconnect();}},{rootMargin:'240px'}).observe(stage);
-  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;paint();}).observe(stage);
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(!visible&&cycle)cycle.last=0;paint();resumeCycle();}).observe(stage);
 }else{near=visible=true;}
 visitHash();paint();load();

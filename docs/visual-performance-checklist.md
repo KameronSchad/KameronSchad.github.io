@@ -1,8 +1,8 @@
 # Portfolio visual and performance refinement — master checklist
 
-Updated 2026-12-06 · Iteration 1
+Updated 2026-12-06 · Iteration 2
 
-**Status: 9/70 implemented in source; browser and live visual validation pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
+**Status: 19/71 implemented in source; Phase 2 browser and visual validation pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
 
 ## Design constraints
 
@@ -16,7 +16,8 @@ Updated 2026-12-06 · Iteration 1
 ## Phase 1 — First impressions
 
 - [x] Refine homepage hero composition
-- [x] Improve portrait presentation
+- [x] Improve portrait presentation (existing photo)
+- [ ] Replace homepage portrait with a new professional photo, similar in polish to Juan’s (user to provide or select)
 - [x] Simplify homepage primary and secondary buttons
 - [x] Reorganize homepage section hierarchy
 - [x] Improve achievement strip styling
@@ -27,16 +28,16 @@ Updated 2026-12-06 · Iteration 1
 
 ## Phase 2 — Site-wide visual system
 
-- [ ] Establish consistent typography scale
-- [ ] Standardize spacing tokens
-- [ ] Refine light-mode palette and contrast
-- [ ] Refine dark-mode palette and contrast
-- [ ] Reduce unnecessary borders and panel decorations
-- [ ] Standardize button styles
-- [ ] Standardize icons and arrow treatments
-- [ ] Preserve existing engineering grid background prominence (user preference; verify no regression)
-- [ ] Standardize hover and focus states
-- [ ] Create engineering title-block footer
+- [x] Establish consistent typography scale
+- [x] Standardize spacing tokens
+- [x] Refine light-mode palette and contrast
+- [x] Refine dark-mode palette and contrast
+- [x] Reduce unnecessary borders and panel decorations
+- [x] Standardize button styles
+- [x] Standardize icons and arrow treatments
+- [x] Preserve existing engineering grid background prominence (source unchanged; visual verification pending)
+- [x] Standardize hover and focus states
+- [x] Create engineering title-block footer
 
 ## Phase 3 — Project discovery
 
@@ -110,4 +111,11 @@ Updated 2026-12-06 · Iteration 1
 - Stronger solid teal/white light-mode primary CTA; dark theme keeps bright teal/dark ink. Full site-wide palette remains Phase 2.
 - Rocket first, claw second, helmet third. First film plays once when visible, deliberate selection holds the selected project; optional continuous slideshow, pause and replay remain.
 - Cards precede capability selector; preserve all three project summaries and all five role narratives. Grid background untouched.
-- Browser regression workflow and visual review pending for this commit. Verify both themes, mobile sizes, video behavior, links and keyboard navigation before final acceptance.
+- Phase 1 regression and deployment passed: https://github.com/KameronSchad/KameronSchad.github.io/actions/runs/47706091072. User wants a better homepage portrait; new photo remains open.
+
+## Iteration 2 notes
+
+- Shared typography, spacing, control, accent, border, hover and focus tokens in recruiter.css. Native/system fonts, no extra font requests.
+- Drawing-style footer across all 18 pages with original links retained. Grid source and engineering content/visualization colors untouched.
+- Existing professional portrait retained until user selects a replacement. No generated headshot.
+- Added browser assertions for grid spacing, footer, default rocket and theme CTA colors, plus pristine viewport screenshots. Phase 2 verification pending.

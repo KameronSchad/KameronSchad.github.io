@@ -15,6 +15,11 @@ const assert=require('node:assert/strict');
    await page.waitForTimeout(250);
    try{
     assert.equal(response.status(),200);
+    assert.equal(await page.locator('.title-block-footer').count(),1,'title block footer');
+    assert.equal(await page.locator('.title-block-footer .footer-links a').count(),6,'footer links retained');
+    assert(await page.evaluate(()=>getComputedStyle(document.body).backgroundSize==='128px 128px, 128px 128px, 32px 32px, 32px 32px'),'engineering grid spacing');
+    await page.screenshot({path:'audit-screenshots/initial-'+width+'-'+path.replaceAll('/','-')+'.png',timeout:10000});
+    if(path==='index.html'){assert(await page.locator('#showcase-rocket').isVisible(),'rocket is default');assert.equal(await page.locator('[data-showcase-select="0"]').getAttribute('aria-pressed'),'true');}
     // Check the first keyboard navigation target and scan WCAG A/AA rules.
     await page.keyboard.press('Tab');
     const focused=await page.evaluate(()=>document.activeElement?.tagName!=='BODY');

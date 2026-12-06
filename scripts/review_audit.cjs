@@ -14,6 +14,9 @@ const origin='http://127.0.0.1:8000/';
    try{
     await pg.goto(origin+path,{waitUntil:'domcontentloaded'});await pg.waitForTimeout(200);
     assert.equal(await pg.locator('html').getAttribute('data-theme'),theme);
+    assert.equal(await pg.locator('.title-block-footer').count(),1);
+    const primary=pg.locator('a.btn-primary,button.btn-primary').first();
+    if(await primary.count()){const c=await primary.evaluate(el=>{const s=getComputedStyle(el);return {bg:s.backgroundColor,fg:s.color,image:s.backgroundImage};});assert.equal(c.image,'none');assert.equal(c.bg,theme==='light'?'rgb(0, 103, 106)':'rgb(130, 216, 210)');assert.equal(c.fg,theme==='light'?'rgb(255, 255, 255)':'rgb(11, 17, 25)');}
     const checkImg=async(sel,maxDelta=.04)=>{
      const img=pg.locator(sel).first();await img.scrollIntoViewIfNeeded();
      await img.evaluate(i=>i.decode());const d=await img.evaluate(i=>({w:i.getBoundingClientRect().width,h:i.getBoundingClientRect().height,nw:i.naturalWidth,nh:i.naturalHeight}));

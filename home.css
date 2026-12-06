@@ -8,12 +8,8 @@
 .refined-home .profile-frame img{aspect-ratio:4/4.5;object-position:center 33%;object-fit:cover}
 .refined-home .profile-outline{inset:7px -7px -7px 7px;border-radius:14px}
 .refined-home .hero-actions,.refined-home .document-actions{align-items:center;gap:10px}
-:root body .refined-home .hero-actions a.btn.hero-tertiary{background:transparent!important;box-shadow:none;border:1px solid transparent;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
-:root body .refined-home .hero-actions a.btn.hero-tertiary:hover{border-color:var(--accent)}
-:root[data-theme="light"] body .refined-home a.btn-primary{background:#00676a!important;border-color:#00676a!important;color:#fff!important;box-shadow:0 5px 16px #00676a26}
-:root[data-theme="light"] body .refined-home a.btn-primary:hover{background:#005356!important;border-color:#005356!important;color:#fff!important}
-:root[data-theme="dark"] body .refined-home a.btn-primary{background:#82d8d2!important;color:#0b1119!important;border-color:#82d8d2!important}
-:root[data-theme="dark"] body .refined-home a.btn-primary:hover{background:#a4e9e4!important;border-color:#a4e9e4!important}
+:root[data-theme] body .refined-home .hero-actions a.btn.hero-tertiary{background:transparent!important;box-shadow:none;border:1px solid transparent!important;color:var(--accent)!important;text-decoration:underline;text-underline-offset:4px}
+:root[data-theme] body .refined-home .hero-actions a.btn.hero-tertiary:hover{border-color:var(--accent)!important}
 .refined-home .achievement-strip .achievement-kicker{font-family:ui-monospace,Consolas,monospace;font-size:.78rem;letter-spacing:.10em;line-height:1.5;margin-bottom:12px}
 .refined-home .achievement-grid{border-radius:10px}
 .refined-home .achievement-grid a{padding:17px 20px;gap:5px}

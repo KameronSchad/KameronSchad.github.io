@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({headless:true});
  fs.mkdirSync('audit-screenshots',{recursive:true});
- const pages=['index.html','projects.html','about.html','experience.html','contact.html','timeline.html','settings.html',...fs.readdirSync('projects').filter(x=>x.endsWith('.html')).map(x=>'projects/'+x)];
+ const pages=['404.html','index.html','projects.html','about.html','experience.html','contact.html','timeline.html','settings.html',...fs.readdirSync('projects').filter(x=>x.endsWith('.html')).map(x=>'projects/'+x)];
  let failures=[],accessibility=[];
  for(const [width,height] of [[1440,900],[390,844]]){
   const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
@@ -16,6 +16,8 @@ const assert=require('node:assert/strict');
    try{
     assert.equal(response.status(),200);
     assert.equal(await page.locator('.title-block-footer').count(),1,'title block footer');
+    const badImages=await page.evaluate(async()=>{const urls=[...new Set([...document.images].filter(i=>i.getAttribute('src')||i.currentSrc).map(i=>i.currentSrc||i.src).filter(u=>u&&u.startsWith(location.origin+'/')))];const failures=[];for(let i=0;i<urls.length;i+=6){await Promise.all(urls.slice(i,i+6).map(async url=>{const img=new Image();img.src=url;try{await img.decode();if(!img.naturalWidth)failures.push(url);}catch{failures.push(url);}}));}return failures;});
+    assert.deepEqual(badImages,[],'local image failed to decode');
     assert.equal(await page.locator('.title-block-footer .footer-links a').count(),6,'footer links retained');
     assert(await page.evaluate(()=>getComputedStyle(document.body).backgroundSize==='128px 128px, 128px 128px, 32px 32px, 32px 32px'),'engineering grid spacing');
     await page.screenshot({path:'audit-screenshots/initial-'+width+'-'+path.replaceAll('/','-')+'.png',timeout:10000});
@@ -38,6 +40,7 @@ const assert=require('node:assert/strict');
     }
     if(path==='projects.html'){
      assert.equal(await page.locator('.project-card:visible').count(),10);
+     if(!await page.locator('.directory-focus').evaluate(e=>e.open))await page.locator('.directory-focus summary').click();
      await page.locator('[data-filter="role-analysis"]').click();
      assert(await page.locator('.project-card[href="projects/materials-testing.html"]').isVisible());
      await page.locator('[data-project-search]').fill('carburizing');
@@ -47,6 +50,14 @@ const assert=require('node:assert/strict');
      await page.locator('[data-project-sort]').selectOption('newest');
      const years=await page.locator('.project-card:visible').evaluateAll(els=>els.map(e=>Number(e.dataset.year)));
      assert(years.every((x,i)=>i===0||years[i-1]>=x),'date sorting');
+    }
+    if(path==='timeline.html'){
+     for(const row of await page.locator('[data-milestone]').all()){
+      const toggle=row.locator('.milestone-toggle'),preview=row.locator('.milestone-preview'),img=preview.locator('img');
+      if(await toggle.isVisible()){await toggle.click();assert(await preview.isVisible(),'mobile timeline preview');assert.equal(await toggle.getAttribute('aria-expanded'),'true');}
+      else{await row.locator('.milestone-title').focus();assert(await preview.isVisible(),'desktop timeline preview');}
+      await img.evaluate(i=>i.decode());assert(await img.evaluate(i=>i.naturalWidth>0),'timeline image decoded');
+     }
     }
     if(path==='projects/claw-machine.html'){
      assert.equal(await page.locator('[data-component-catalog] .component-card').count(),0,'catalog should be deferred');

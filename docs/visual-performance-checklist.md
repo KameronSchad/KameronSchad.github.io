@@ -1,8 +1,8 @@
 # Portfolio visual and performance refinement — master checklist
 
-Updated 2026-12-06 · Iteration 2
+Updated 2026-12-06 · Iteration 3
 
-**Status: 19/71 implemented in source; Phase 2 browser and visual validation pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
+**Status: 28/74 implemented in source; Phase 3 browser and visual validation pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
 
 ## Design constraints
 
@@ -38,16 +38,19 @@ Updated 2026-12-06 · Iteration 2
 - [x] Preserve existing engineering grid background prominence (source unchanged; visual verification pending)
 - [x] Standardize hover and focus states
 - [x] Create engineering title-block footer
+- [x] Standardize primary rectangular UI corners at 14 px and apply continuous-curvature squircles where supported
 
 ## Phase 3 — Project discovery
 
-- [ ] Redesign project card hierarchy
-- [ ] Standardize all ten project thumbnails
-- [ ] Simplify directory filters on mobile
-- [ ] Improve search and sorting presentation
-- [ ] Improve project gallery spacing
-- [ ] Redesign mobile timeline
-- [ ] Improve chronological preview interactions
+- [x] Redesign project card hierarchy
+- [x] Standardize all ten project thumbnails
+- [x] Simplify directory filters on mobile
+- [x] Improve search and sorting presentation
+- [x] Improve project gallery spacing
+- [x] Redesign mobile timeline
+- [x] Improve chronological preview interactions
+
+- [x] Correct timeline preview image loading (all ten assets exist; remove hidden-image lazy loading)
 
 ## Phase 4 — Individual project pages
 
@@ -102,6 +105,7 @@ Updated 2026-12-06 · Iteration 2
 - [ ] Test touch and keyboard interactions
 - [ ] Test slow mobile network conditions
 - [ ] Verify links and downloads
+- [ ] Verify site-wide image decoding and all timeline previews in browser regression
 - [ ] Capture pristine screenshots of every page
 - [ ] Perform final recruiter first-impression review
 
@@ -119,3 +123,11 @@ Updated 2026-12-06 · Iteration 2
 - Drawing-style footer across all 18 pages with original links retained. Grid source and engineering content/visualization colors untouched.
 - Existing professional portrait retained until user selects a replacement. No generated headshot.
 - Added browser assertions for grid spacing, footer, default rocket and theme CTA colors, plus pristine viewport screenshots. Phase 2 verification pending.
+
+## Iteration 3 notes
+
+- Phase 2 regression and deployment passed: https://github.com/KameronSchad/KameronSchad.github.io/actions/runs/47707040161.
+- Uniform nominal 14 px rectangular UI corner dimension with CSS squircle where supported, rounded fallback elsewhere. Circles and technical geometry are exceptions; not CAD-certified G2/G3 continuity across browsers.
+- Two-column desktop gallery, one-column mobile, 16:10 frames, uncropped technical visuals, larger evidence, compact filter disclosure and search/sort. All ten projects and original metrics retained.
+- Mobile/touch timeline left rail and in-flow previews. All ten assets exist in GitHub; eager loading replaces lazy inside hidden previews. Original live failure not independently reproduced.
+- Browser workflow now decodes local image references across all 18 pages and opens all timeline previews. Verification pending.

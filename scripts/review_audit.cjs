@@ -6,7 +6,7 @@ const origin='http://127.0.0.1:8000/';
  const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const out='audit-screenshots/review';fs.mkdirSync(out,{recursive:true});
  const results=[],failures=[],violations=[];
- const files=['index.html','projects.html','about.html','experience.html','projects/claw-machine.html','projects/nose-cone-drag.html','projects/materials-testing.html','projects/helmet-mount.html','projects/garage-shelves.html','projects/trebuchet.html','projects/adjustable-wrench.html','projects/scene-shop.html','404.html'];
+ const files=['index.html','projects.html','about.html','experience.html','timeline.html','contact.html','settings.html','projects/client-device.html','projects/claw-machine.html','projects/nose-cone-drag.html','projects/materials-testing.html','projects/helmet-mount.html','projects/garage-shelves.html','projects/trebuchet.html','projects/adjustable-wrench.html','projects/scene-shop.html','404.html'];
  for(const theme of ['dark','light']){
   const ctx=await browser.newContext({viewport:{width:1440,height:900},colorScheme:theme,reducedMotion:'reduce'});
   for(const path of files){

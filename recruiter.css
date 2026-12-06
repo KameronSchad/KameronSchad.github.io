@@ -119,3 +119,101 @@ body .title-block-footer .copyright{grid-column:1/-1;text-align:left;white-space
  body .title-block-footer .copyright{padding-inline:var(--space-4)}
 }
 @media print{body .site-footer{display:none!important}}
+
+/* Phase 3 — uniform nominal corners; squircle where natively supported. */
+:root{--corner:14px;--radius:var(--corner);--surface-radius:var(--corner);--control-radius:var(--corner)}
+:root body :is(.project-card,.method-card,.capability,.role-narrative,.settings-panel,.course-year,.contact-card,.contact-primary,.contact-grid a,.footer-inner.title-block-footer,.btn,.nav-resume,.main-nav>a,.menu-toggle,.showcase-controls button,.filter-row button,.home-focus-links button,.settings-actions button,.project-view-switch,.project-view-switch a,.project-search input,.sort-label select,.directory-focus,.milestone-label,.milestone-preview,.milestone-preview img,.milestone-toggle,.profile-frame,.profile-outline,.achievement-grid,.claw-film,.claw-film figcaption button,.case-summary-grid,.case-attribution,.case-facts,.figure-note,.context-main,.context-attribution,.skill-panel,.skill-group,.coursework-panel,.about-experience-callout,.experience-feature,.portfolio-enhanced,.rocket-morph,.model-box,.model-poster,.rocket-model-controls select,.technical-case,.technical-code pre,.snippet-card,.snippet-card pre,.code-archive,.outcome-section,.media-figure,.cad-gallery-item,.resource-links>a,.audit-table-wrap,.treb-panel,.treb-kpis>div,.background-milestones div,.background-photo img,.internship-copy,.preference-option,.component-card,.error-drawing,.lightbox,.lightbox-dismiss,.confidentiality,.confidential-flow,.reveal-panel,.reveal-control button,.timeline-card,.timeline-card img,.concurrent-work,.concurrent-work img,.skill-ribbon-items a,.journey-track a,.secondary-work>a,.quick-project-grid a,.contact-quick-actions a,.contact-quick-actions button,.helmet-viewer-controls button,.point-actions button,.point-profile-controls button,.project-pagination>a:not(.pagination-all),.project-card .card-number,.mechanical-restore,.about-portrait,.garage-photos img,.contact-card img){border-radius:var(--corner)!important}
+@supports(corner-shape:squircle){:root body :is(.project-card,.method-card,.capability,.role-narrative,.settings-panel,.course-year,.contact-card,.contact-primary,.contact-grid a,.footer-inner.title-block-footer,.btn,.nav-resume,.main-nav>a,.menu-toggle,.showcase-controls button,.filter-row button,.home-focus-links button,.settings-actions button,.project-view-switch,.project-view-switch a,.project-search input,.sort-label select,.directory-focus,.milestone-label,.milestone-preview,.milestone-preview img,.milestone-toggle,.profile-frame,.profile-outline,.achievement-grid,.claw-film,.claw-film figcaption button,.case-summary-grid,.case-attribution,.case-facts,.figure-note,.context-main,.context-attribution,.skill-panel,.skill-group,.coursework-panel,.about-experience-callout,.experience-feature,.portfolio-enhanced,.rocket-morph,.model-box,.model-poster,.rocket-model-controls select,.technical-case,.technical-code pre,.snippet-card,.snippet-card pre,.code-archive,.outcome-section,.media-figure,.cad-gallery-item,.resource-links>a,.audit-table-wrap,.treb-panel,.treb-kpis>div,.background-milestones div,.background-photo img,.internship-copy,.preference-option,.component-card,.error-drawing,.lightbox,.lightbox-dismiss,.confidentiality,.confidential-flow,.reveal-panel,.reveal-control button,.timeline-card,.timeline-card img,.concurrent-work,.concurrent-work img,.skill-ribbon-items a,.journey-track a,.secondary-work>a,.quick-project-grid a,.contact-quick-actions a,.contact-quick-actions button,.helmet-viewer-controls button,.point-actions button,.point-profile-controls button,.project-pagination>a:not(.pagination-all),.project-card .card-number,.mechanical-restore,.about-portrait,.garage-photos img,.contact-card img){corner-shape:squircle}}
+:root body .about-portrait>img{border-radius:var(--corner) var(--corner) 0 0!important}
+@supports(corner-shape:squircle){:root body .about-portrait>img{corner-shape:squircle squircle round round}}
+.project-card .project-card-art{border-radius:0}
+.project-discovery>.inner-hero,.timeline-discovery>.inner-hero{padding-block:clamp(30px,4vw,54px) 18px}
+.project-discovery .listing-section{padding-top:0}
+.project-discovery .directory-view-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.project-discovery .directory-view-bar .project-view-switch{margin:0;max-width:100%}
+.project-discovery .directory-pdf{white-space:nowrap}
+.project-discovery .directory-unified{margin:0 0 28px;padding:18px 0 20px}
+.project-discovery .directory-unified-heading{margin-bottom:16px}
+.project-discovery .directory-unified-heading h2{font-size:clamp(1.3rem,2.4vw,1.8rem)}
+.project-discovery .directory-unified .unified-directory-controls{grid-template-columns:minmax(0,1fr) auto auto;gap:12px!important;margin-bottom:12px}
+.project-discovery .directory-unified .project-search{position:relative;width:100%;grid-column:auto;display:block;justify-self:stretch}
+.project-discovery .directory-search-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.project-discovery .directory-search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:19px;height:19px;color:var(--muted);pointer-events:none}
+.project-discovery .directory-unified .project-search input{display:block;width:100%;min-height:46px;padding:10px 12px 10px 42px;border:1px solid var(--line-control);font-size:.92rem;color:var(--ink)}
+.project-discovery .directory-unified .sort-label{font-size:.82rem;display:flex;gap:8px;align-items:center}
+.project-discovery .directory-unified .sort-label select{min-height:46px;padding:8px 10px;font:inherit;border:1px solid var(--line-control);color:var(--ink)}
+.project-discovery .directory-unified .directory-status{font:600 .8rem/1.4 var(--font-tech);color:var(--muted)}
+.project-discovery .directory-focus{border:1px solid var(--line-soft);background:var(--panel)}
+.project-discovery .directory-focus summary{cursor:pointer;display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 14px;list-style:none;color:var(--ink);font-size:.86rem;font-weight:650}
+.project-discovery .directory-focus summary::-webkit-details-marker{display:none}
+.project-discovery .directory-focus summary strong{font-weight:600;color:var(--accent);margin-left:auto;text-align:right}
+.project-discovery .focus-chevron{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:0 4px 4px;flex:none}
+.project-discovery .directory-focus[open] .focus-chevron{transform:rotate(225deg);margin-bottom:0}
+.project-discovery .directory-focus .unified-filter-row{padding:0 12px 12px;margin:0!important;gap:8px!important;display:flex;flex-wrap:wrap}
+.project-discovery .directory-focus .unified-filter-row button{font-size:.82rem;min-height:44px}
+.project-discovery #project-list.directory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:stretch}
+.project-discovery #project-list .project-card{display:flex;flex-direction:column;min-width:0;grid-column:auto;background:var(--panel)!important;overflow:hidden}
+.project-discovery #project-list .project-card-art{height:auto;min-height:0;aspect-ratio:16/10;background:#dfe6e9}
+.project-discovery #project-list .project-card-art>img{width:100%;height:100%;object-fit:cover;display:block}
+.project-discovery #project-list .technical-art>img{object-fit:contain;padding:14px;background:#e8eef1}
+.project-discovery #project-list .technical-art:has(img[src*="rocket-biconic"])>img{background:#0b1523;padding:0}
+.project-discovery #project-list .technical-art:has(img[src*="client-showcase"])>img{background:#dbe2e6;padding:0}
+.project-discovery #project-list .project-card-info{padding:22px;display:flex;flex-direction:column;flex:1;min-width:0}
+.project-discovery .directory-card-meta{display:flex;align-items:start;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-bottom:9px}
+.project-discovery .directory-card-meta .card-meta,.project-discovery .directory-card-meta .project-date{font-size:.74rem;line-height:1.45;margin:0;letter-spacing:.015em}
+.project-discovery #project-list .project-card-info h3{font-size:clamp(1.35rem,2.2vw,1.85rem);line-height:1.17;margin:0 0 10px}
+.project-discovery #project-list .project-card-info>p{font-size:.94rem;line-height:1.6;margin:0 0 18px}
+.project-discovery #project-list .project-evidence-multi{margin-top:auto;border:0;border-top:1px solid var(--stroke);padding:16px 0 14px;gap:14px}
+.project-discovery #project-list .evidence-metric{gap:5px}
+.project-discovery #project-list .evidence-metric strong{font-size:clamp(1.25rem,2.3vw,1.8rem);color:var(--accent);font-variant-numeric:tabular-nums;line-height:1.15}
+.project-discovery #project-list .evidence-metric span{font-size:.79rem;line-height:1.4}
+.project-discovery #project-list .evidence-metric+.evidence-metric{padding-left:14px}
+.project-discovery #project-list .card-tags{gap:6px}
+.project-discovery #project-list .card-number{top:12px;left:12px}
+.timeline-discovery .timeline-touch-hint{display:none}
+.timeline-discovery .timeline-shell{padding-block:22px 54px}
+.timeline-discovery .milestone{min-height:132px}
+.timeline-discovery .milestone-title{font-size:clamp(1.08rem,1.9vw,1.4rem);line-height:1.3}
+.timeline-discovery .milestone-title span{opacity:1}
+.timeline-discovery .milestone-preview{grid-template-columns:minmax(100px,36%) minmax(0,1fr);gap:14px;padding:14px;background:var(--panel)!important;border-color:var(--line-control);box-shadow:var(--hover-shadow)}
+.timeline-discovery .milestone-preview img{aspect-ratio:4/3;width:100%;height:auto;display:block}
+.timeline-discovery .milestone-preview img:is([src*="matlab"],[src*="rocket"],[src*="helmet"],[src*="wrench"],[src*="materials"],[src*="client"]){object-fit:contain}
+.timeline-discovery .milestone-preview p{font-size:.83rem;line-height:1.5}
+.timeline-discovery .milestone-preview a{font-size:.82rem;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:760px){
+ .project-discovery .directory-view-bar{margin-bottom:12px;gap:8px}
+ .project-discovery .directory-view-bar .project-view-switch{width:100%;display:grid;grid-template-columns:1fr 1fr}
+ .project-discovery .directory-view-bar .project-view-switch a{justify-content:center;text-align:center;font-size:.78rem;white-space:normal}
+ .project-discovery .directory-pdf{font-size:.8rem}
+ .project-discovery .directory-unified{padding:12px 0 16px;margin-bottom:18px}
+ .project-discovery .directory-unified-heading{margin-bottom:12px;gap:5px}
+ .project-discovery .directory-unified-heading .eyebrow{display:none}
+ .project-discovery .directory-unified-heading h2{font-size:1.2rem}
+ .project-discovery .directory-unified-heading>.simple-link{font-size:.75rem}
+ .project-discovery .directory-unified .unified-directory-controls{grid-template-columns:minmax(0,1fr) auto;gap:8px!important}
+ .project-discovery .directory-unified .project-search{grid-column:1/-1}
+ .project-discovery .directory-unified .directory-status{justify-self:start}
+ .project-discovery .directory-focus .unified-filter-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .project-discovery .directory-focus .unified-filter-row button{white-space:normal;text-align:left;padding:9px!important}
+ .project-discovery #project-list.directory-grid{grid-template-columns:1fr;gap:18px}
+ .project-discovery #project-list .project-card-info{padding:18px}
+}
+@media(max-width:760px),(hover:none),(pointer:coarse){
+ .timeline-discovery .timeline-desktop-hint{display:none}
+ .timeline-discovery .timeline-touch-hint{display:inline}
+ .timeline-discovery .milestone-axis:before{left:18px;transform:none}
+ .timeline-discovery .milestone-end{justify-content:flex-start;padding-left:0}
+ .timeline-discovery .milestone{grid-template-columns:36px minmax(0,1fr) 44px;grid-template-rows:auto auto;column-gap:10px;min-height:100px;padding:7px 0}
+ .timeline-discovery .milestone:is(.milestone-left,.milestone-right) .milestone-label{grid-column:2;grid-row:1;align-items:flex-start;text-align:left;align-self:center;margin:0;padding:12px 0;pointer-events:auto}
+ .timeline-discovery .milestone-label:after{display:none}
+ .timeline-discovery .milestone-dot{grid-column:1;grid-row:1;width:36px;align-self:center;margin:0}
+ .timeline-discovery .milestone-dot:after{display:none}
+ .timeline-discovery .milestone:is(.milestone-left,.milestone-right) .milestone-toggle{display:grid;grid-column:3;grid-row:1;position:static;transform:none;width:44px;height:44px;margin:0;align-self:center;color:var(--accent);border-color:var(--line-control)}
+ .timeline-discovery .milestone:is(.milestone-left,.milestone-right) .milestone-preview{display:none;position:relative;grid-column:2/-1;grid-row:2;top:auto;left:auto;right:auto;width:100%;margin:0 0 10px;transform:none!important;opacity:1;visibility:visible;grid-template-columns:1fr;padding:12px}
+ .timeline-discovery .milestone.preview-open .milestone-preview{display:grid}
+ .timeline-discovery .milestone-preview:before,.timeline-discovery .milestone-preview:after{display:none}
+ .timeline-discovery .milestone-preview img{aspect-ratio:16/10;max-height:240px}
+ .timeline-discovery .milestone-date{font-size:.75rem}
+ .timeline-discovery .milestone-title{font-size:1.05rem}
+}
+@media(prefers-reduced-motion:reduce){.timeline-discovery .milestone-preview{transition:none}}

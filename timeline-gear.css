@@ -21,8 +21,8 @@
 .timeline-discovery .gear-timeline-ready .milestone-preview:before{width:6px}
 .timeline-discovery .gear-timeline-ready .milestone-left .milestone-preview:before{left:-6px}
 .timeline-discovery .gear-timeline-ready .milestone-right .milestone-preview:before{right:-6px}
-.timeline-discovery .gear-timeline-ready .milestone-left .milestone-preview:after{left:-6px;width:6px}
-.timeline-discovery .gear-timeline-ready .milestone-right .milestone-preview:after{right:-6px;width:6px}
+.timeline-discovery .gear-timeline-ready .milestone-left .milestone-preview:after{left:-136px;width:136px}
+.timeline-discovery .gear-timeline-ready .milestone-right .milestone-preview:after{right:-22px;width:22px}
 @media(max-width:760px),(hover:none),(pointer:coarse){
  .timeline-gear{left:0;width:66px}
  .timeline-discovery .gear-timeline-ready .milestone{grid-template-columns:66px minmax(0,1fr) 44px;column-gap:8px}

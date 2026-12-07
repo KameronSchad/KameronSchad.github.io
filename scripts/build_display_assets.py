@@ -75,14 +75,18 @@ def img_replace(page,tag):
 minified={}
 def minify(page,url):
     p=resolve(page,url)
-    if not p or p.parent!=ROOT or p.suffix not in ('.css','.js') or '.min.' in p.name:return url
+    if not p or p.parent!=ROOT or p.suffix not in ('.css','.js'):return url
+    if '.min.' in p.name:
+        source=p.with_name(p.name.removesuffix('.min'+p.suffix))
+        if not source.is_file():return url
+        p=source
     if p not in minified:
         q=p.with_name(p.name+'.min'+p.suffix)
         # Transform only, never bundle or rename public identifiers.
         subprocess.run(['npx','--no-install','esbuild',str(p),'--minify','--legal-comments=inline','--outfile='+str(q)],check=True)
         minified[p]=q;report['minified_files']+=1
         report['minified_bytes_saved']+=p.stat().st_size-q.stat().st_size
-    return rel(page,minified[p])+'?v=phase6'
+    return rel(page,minified[p])+'?v='+hashlib.sha256(minified[p].read_bytes()).hexdigest()[:12]
 for page in pages:
     s=page.read_text()
     s=re.sub(r'<img\b[^>]*>',lambda m:img_replace(page,m.group(0)),s)

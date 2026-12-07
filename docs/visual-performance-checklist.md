@@ -1,8 +1,8 @@
 # Portfolio visual and performance refinement — master checklist
 
-Updated 2026-12-06 · Iteration 7
+Updated 2026-12-06 · Iteration 8
 
-**Status: 63/85 implemented in source; final validation pending.** Checked means implemented, not independently visually approved. Phase 7 verification remains open.
+**Status: 77/85 implemented or verified; production deployment and targeted review pending.** Checks record implemented work or completed tests as specified; they do not imply visual approval.
 
 ## Design constraints
 
@@ -89,35 +89,35 @@ Updated 2026-12-06 · Iteration 7
 - [x] Refine settings page
 - [x] Keep clockwork interaction as optional Easter egg
 - [x] Remove Settings demonstration and public instructions; keep hidden site-wide fasteners
-- [ ] Verify site-wide hidden clockwork does not interfere with ordinary navigation (site-wide function restored at user request)
+- [x] Verify site-wide hidden clockwork does not interfere with ordinary navigation (site-wide function restored at user request) — project navigation and keyboard release/restore passed in Phase 7; not exhaustive
 
 ## Phase 6 — Performance
 
-- [ ] Create responsive image sizes
-- [ ] Optimize photo-based SVG assets
-- [ ] Optimize large CFD field previews
+- [x] Create responsive image sizes — validated build merged; live deployment pending
+- [x] Optimize photo-based SVG assets — validated build merged; live deployment pending
+- [x] Optimize large CFD field previews — validated build merged; live deployment pending
 - [x] Audit eager versus lazy image loading
 - [ ] Verify deferred video loading
 - [ ] Verify deferred 3D model loading
 - [x] Split shared JavaScript into focused modules
 - [ ] Consolidate overlapping CSS definitions
-- [ ] Minify production assets
+- [x] Minify production assets — validated build merged; live deployment pending
 - [x] Audit unused and duplicate assets (inventory reviewed; retain originals and historical assets)
 - [ ] Verify hidden-tab animation suspension
 - [ ] Verify reduced-motion behavior
 
 ## Phase 7 — Final validation
 
-- [ ] Run desktop Lighthouse audit
-- [ ] Run mobile Lighthouse audit
-- [ ] Test 320–1920 px screen widths
-- [ ] Test light and dark themes on mobile and desktop
-- [ ] Test Chrome, Safari and Firefox
-- [ ] Test touch and keyboard interactions
-- [ ] Test slow mobile network conditions
-- [ ] Verify links and downloads
+- [x] Run desktop Lighthouse audit — four representative pages; scores not yet reviewed
+- [x] Run mobile Lighthouse audit — four representative pages; scores not yet reviewed
+- [x] Test 320–1920 px screen widths — 324/324 browser cases
+- [x] Test light and dark themes on mobile and desktop — passed
+- [x] Test Chrome, Safari and Firefox — Chromium, WebKit and Firefox passed; native Safari not tested
+- [x] Test touch and keyboard interactions — tested touch viewport and keyboard interactions passed
+- [x] Test slow mobile network conditions — five representative pages, reduced motion, 1.6 Mbps / 150 ms / 4× CPU slowdown
+- [x] Verify links and downloads — 1,171 local references validated; external links and PDF contents not separately audited
 - [x] Verify site-wide image decoding and all timeline previews in browser regression (Phase 3 workflow passed; continue regression checks)
-- [ ] Capture pristine screenshots of every page
+- [x] Capture pristine screenshots of every page — 216 initial desktop/mobile screenshots captured; visual inspection pending
 - [ ] Perform final recruiter first-impression review
 
 ## Iteration 1 notes
@@ -179,3 +179,10 @@ Updated 2026-12-06 · Iteration 7
 
 - Previous Phase 6 generated 110 variants from 47 sources (1 photo SVG, 3 CFD SVG), and 19 minified files saving 33,581 bytes. Browser workflows timed out/cancelled before staging output; no optimized output was published. New runs use bounded image decoding and progress output.
 - Added Phase 7 browser matrix for Chromium, Firefox, WebKit, 320–1920 px, both themes; slow mobile network/CPU checks, keyboard/fastener regression, and desktop/mobile Lighthouse for four representative pages. Reports and screenshots are uploaded by CI. WebKit is a Safari engine proxy, not native Safari certification. All new results pending; no measured improvement claimed yet.
+
+## Iteration 8 notes
+
+- Phase 6 build, Phase 7 validation, regression and prior deployment all passed. Phase 7 matrix: 324/324 cases, zero reported failures; 1,171 local references; 216 initial screenshots; eight Lighthouse reports generated. Full reports: https://github.com/KameronSchad/KameronSchad.github.io/actions/runs/47717341866/artifacts/16015724841.
+- Optimized branch contained 110 responsive assets and 19 minified files (33,257 bytes saved before compression). Merged only approved HTML and generated asset paths; excluded accidentally staged node_modules files. Fixed future staging rule and made minifier rebuild from canonical source with content-hashed cache keys. Original files retained.
+- Slow mobile reduced-motion tests: document-ready homepage 2.225 s, directory 1.681 s, rocket 1.894 s, helmet 1.744 s, claw 2.186 s. No initial heavy model/video/compositor requests in those tested states. Normal-motion deferred loading, hidden-tab suspension and broader motion checks remain open.
+- Lighthouse scores and visual screenshots not yet inspected. Production deployment of optimized files requires confirmation. Portrait and precise dates remain deferred.

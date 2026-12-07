@@ -1,0 +1,45 @@
+name: Production and targeted media validation
+on:
+  push:
+    branches: [main]
+    paths: [scripts/targeted_motion_audit.cjs, .github/workflows/targeted-validation.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: final-validation-reports
+          run-id: 47717341866
+          github-token: ${{ github.token }}
+          path: previous-report
+      - name: Report Lighthouse metrics
+        run: |
+          node - <<'JS'
+          const fs=require('fs');const dir='previous-report/audit-screenshots/lighthouse';
+          for(const name of fs.readdirSync(dir).sort()){
+            const x=JSON.parse(fs.readFileSync(dir+'/'+name));
+            console.log(JSON.stringify({page:name,performance:Math.round(x.categories.performance.score*100),accessibility:Math.round(x.categories.accessibility.score*100),lcp:x.audits['largest-contentful-paint'].numericValue,cls:x.audits['cumulative-layout-shift'].numericValue,tbt:x.audits['total-blocking-time'].numericValue}));
+          }
+          JS
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Normal motion and deferred loading checks
+        run: |
+          python -m http.server 8000 >/tmp/portfolio-server.log 2>&1 &
+          sleep 2
+          node scripts/targeted_motion_audit.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: targeted-validation-results
+          path: audit-screenshots/targeted-results.json

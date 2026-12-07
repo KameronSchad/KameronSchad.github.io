@@ -86,7 +86,7 @@ def minify(page,url):
         subprocess.run(['npx','--no-install','esbuild',str(p),'--minify','--legal-comments=inline','--outfile='+str(q)],check=True)
         minified[p]=q;report['minified_files']+=1
         report['minified_bytes_saved']+=p.stat().st_size-q.stat().st_size
-    return rel(page,minified[p])+'?v='+hashlib.sha256(minified[p].read_bytes()).hexdigest()[:12]
+    return ('/'+minified[p].relative_to(ROOT).as_posix() if url.startswith('/') else rel(page,minified[p]))+'?v='+hashlib.sha256(minified[p].read_bytes()).hexdigest()[:12]
 for page in pages:
     s=page.read_text()
     s=re.sub(r'<img\b[^>]*>',lambda m:img_replace(page,m.group(0)),s)

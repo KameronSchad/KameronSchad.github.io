@@ -92,6 +92,10 @@ const assert=require('node:assert/strict');
  }
  fs.writeFileSync('audit-screenshots/accessibility.json',JSON.stringify(accessibility,null,2));
  console.log('Accessibility scan: '+accessibility.reduce((n,x)=>n+x.violations.length,0)+' page/rule occurrences; see artifact.');
+ // A GitHub Pages 404 can be served at any nested missing path.
+ const nested=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+ await nested.route('**/missing/deep/page',route=>route.fulfill({status:404,contentType:'text/html',body:fs.readFileSync('404.html','utf8')}));
+ try{await nested.goto('http://127.0.0.1:8000/missing/deep/page',{waitUntil:'domcontentloaded'});assert(await nested.evaluate(()=>[...document.querySelectorAll('link[rel=stylesheet],script[src]')].every(el=>new URL(el.href||el.src).pathname.split('/').filter(Boolean).length===1)),'404 assets must resolve at root');assert(await nested.evaluate(()=>getComputedStyle(document.body).backgroundSize==='128px 128px, 128px 128px, 32px 32px, 32px 32px'),'nested 404 grid and styles loaded');}catch(e){failures.push('Nested 404: '+e.message);}await nested.close();
  await browser.close();
  console.log(failures.length?failures.join('\n'):'All browser smoke checks passed');
  if(failures.length)process.exitCode=1;

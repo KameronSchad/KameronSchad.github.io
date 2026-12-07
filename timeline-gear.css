@@ -1,0 +1,32 @@
+/* Rack and pinion timeline. All geometry is drawn in CSS-pixel SVG units. */
+.timeline-gear{display:none;position:absolute;top:48px;bottom:45px;left:calc(50% - 68px);width:136px;height:calc(100% - 93px);pointer-events:none;z-index:1;overflow:hidden;color:var(--accent)}
+.timeline-gear[hidden]{display:none}
+.gear-timeline-ready .timeline-gear:not([hidden]){display:block}
+.gear-timeline-ready.milestone-axis:before{display:none}
+.timeline-gear .timeline-rack{fill:var(--accent);fill-opacity:.28;stroke:var(--accent);stroke-opacity:.78;stroke-width:.7;stroke-linejoin:round}
+.timeline-gear .timeline-teeth{fill:var(--panel2);stroke:var(--accent);stroke-width:1.1;stroke-linejoin:round}
+.timeline-gear .timeline-wheel-ring{fill:none;stroke:var(--accent);stroke-opacity:.42;stroke-width:.65}
+.timeline-gear .timeline-wheel-holes circle{fill:var(--bg);stroke:var(--accent);stroke-opacity:.8;stroke-width:.75}
+.timeline-gear .timeline-hub{fill:var(--bg);stroke:var(--accent);stroke-width:1}
+.timeline-gear-month{fill:var(--accent);font:650 9px var(--font-tech,monospace)}
+.timeline-gear-year{fill:var(--ink);font:750 18px var(--font-body,system-ui)}
+.timeline-discovery .gear-timeline-ready .milestone{grid-template-columns:minmax(0,1fr) 136px minmax(0,1fr)}
+.timeline-discovery .gear-timeline-ready .milestone-dot{justify-self:start;margin-left:-13px}
+.timeline-discovery .gear-timeline-ready .milestone-left .milestone-label:after{right:-9px;width:9px}
+.timeline-discovery .gear-timeline-ready .milestone-right .milestone-label:after{left:-127px;width:127px}
+.timeline-discovery .gear-timeline-ready .milestone-left .milestone-preview{left:calc(50% + 74px)}
+.timeline-discovery .gear-timeline-ready .milestone-right .milestone-preview{right:calc(50% + 74px)}
+.timeline-discovery .gear-timeline-ready .milestone-preview{width:calc(50% - 82px)}
+.timeline-discovery .gear-timeline-ready .milestone-dot:after{display:none}
+.timeline-discovery .gear-timeline-ready .milestone-preview:before{width:6px}
+.timeline-discovery .gear-timeline-ready .milestone-left .milestone-preview:before{left:-6px}
+.timeline-discovery .gear-timeline-ready .milestone-right .milestone-preview:before{right:-6px}
+.timeline-discovery .gear-timeline-ready .milestone-left .milestone-preview:after{left:-6px;width:6px}
+.timeline-discovery .gear-timeline-ready .milestone-right .milestone-preview:after{right:-6px;width:6px}
+@media(max-width:760px),(hover:none),(pointer:coarse){
+ .timeline-gear{left:0;width:66px}
+ .timeline-discovery .gear-timeline-ready .milestone{grid-template-columns:66px minmax(0,1fr) 44px;column-gap:8px}
+ .timeline-discovery .gear-timeline-ready .milestone-dot{margin-left:-9px;width:36px}
+ .timeline-discovery .gear-timeline-ready .milestone-dot span{width:10px;height:10px;box-shadow:none}
+ .timeline-discovery .gear-timeline-ready .milestone:is(.milestone-left,.milestone-right) .milestone-preview{width:100%;left:auto;right:auto}
+}

@@ -62,6 +62,16 @@ const assert=require('node:assert/strict');
     if(path==='timeline.html'){
      assert.equal(await page.locator('.career-row').count(),22,'career overview rows');
      const barBounds=await page.locator('.career-bar').evaluateAll(bars=>bars.map(b=>{const r=b.getBoundingClientRect(),t=b.parentElement.getBoundingClientRect();return {height:r.height,inside:r.top>=t.top-1&&r.bottom<=t.bottom+1};}));assert.equal(barBounds.length,22);assert.deepEqual(await page.locator('.career-group span:first-child').allTextContents(),['PROJECTS','WORK & LEADERSHIP','EDUCATION & CLASSES']);assert(barBounds.every(b=>b.height<=20&&b.inside),'all career bars contained in their own horizontal row');
+     const gear=page.locator('.timeline-gear');await gear.scrollIntoViewIfNeeded();await page.waitForFunction(()=>!!document.querySelector('.timeline-gear')?.dataset.rotation);
+     assert(await gear.isVisible(),'rack and pinion visible');assert.equal(await gear.getAttribute('aria-hidden'),'true');
+     const readGear=()=>gear.evaluate(el=>({p:+el.dataset.pitch,r:+el.dataset.pitchRadius,n:+el.dataset.teeth,y:+el.dataset.travel,angle:+el.dataset.rotation}));
+     const rest=await readGear();assert(Math.abs(rest.p*rest.n-2*Math.PI*rest.r)<1e-8,'matching circular pitch');
+     assert(Math.abs(rest.angle-(180+180/rest.n+rest.y/rest.r*180/Math.PI))<1e-8,'initial phase');
+     await page.emulateMedia({reducedMotion:'no-preference'});
+     await page.evaluate(()=>{const el=document.querySelector('.timeline-gear');window.scrollTo(0,el.getBoundingClientRect().top+scrollY-100);});await page.waitForTimeout(150);const a=await readGear();
+     await page.evaluate(()=>window.scrollBy(0,137));await page.waitForTimeout(150);const b=await readGear();
+     assert(Math.abs(b.y-a.y)>20,'pinion advances with scroll');assert(Math.abs((b.angle-a.angle)*Math.PI/180*b.r-(b.y-a.y))<1e-6,'no slip pitch-radius rotation');
+     await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(100);const fixed=await readGear();await page.evaluate(()=>window.scrollBy(0,80));await page.waitForTimeout(100);assert.equal((await readGear()).angle,fixed.angle,'reduced-motion gear stays stationary');
      for(const row of await page.locator('[data-milestone]').all()){
       const toggle=row.locator('.milestone-toggle'),preview=row.locator('.milestone-preview'),img=preview.locator('img');
       if(await toggle.isVisible()){await toggle.click();assert(await preview.isVisible(),'mobile timeline preview');assert.equal(await toggle.getAttribute('aria-expanded'),'true');}

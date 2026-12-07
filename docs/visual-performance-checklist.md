@@ -53,7 +53,7 @@ Updated 2026-12-06 · Iteration 9
 - [x] Correct timeline preview image loading (all ten assets exist; remove hidden-image lazy loading)
 - [x] Compact project directory opening so project art appears sooner
 - [x] Add Gantt-style career overview using documented date periods
-- [ ] Confirm precise start/end dates for career overview with Kameron (deferred at user request)
+- [ ] Confirm remaining career dates — user-supplied dates entered; college transcript confirmation and theatre end-date discrepancy outstanding
 - [x] Correct Gantt milestone class collision and constrain every bar to its own row
 - [x] Group career overview into projects, work, education/classes (in that order)
 
@@ -195,3 +195,9 @@ Updated 2026-12-06 · Iteration 9
 - Actual Phase 7 and latest regression screenshots reviewed at desktop/mobile, light/dark, including the full workshop. Workshop fits desktop; polished consistent visual system; mobile client-project caption wraps/clips and portrait remains weak. Fixed portrait evidence caption wrapping/stacking, preserved original image and links. Some Phase 7 initial captures occurred before image decoding; updated final screenshot capture to await visible images/fonts. Full recruiter review remains open until updated screenshot confirmation.
 - Targeted test passed normal-motion selected homepage video and background visibility pause/resume, live reduced-motion toggle, wrench deferred video, helmet opt-in CAD, claw proximity loading. Rocket test incorrectly treated all GLB requests as detailed CAD, but point cloud legitimately loads near viewport. Tightened point-cloud boot to 15% visible stage threshold; amended test to distinguish point cloud mesh from detailed CAD imports and verify both independently, plus point-cloud visibility/motion. New results pending.
 - Consolidated redundant Gantt axis declarations into canonical seven-year definitions in both source and served minified CSS. Pegboard and interaction extraction already consolidated; wider historical CSS layering remains a deliberate compatibility concern. Do not claim whole stylesheet deduplicated without equivalence testing.
+
+## Timeline date update — December 6, 2026
+
+- Entered user-supplied date ranges for all 15 changed project/work rows, retained five academic semester windows plus degree and internship target. Day-level ranges use fractional-month positions and include the final day. Ongoing employment and leadership bars extend to the dynamic Today marker. Semester windows remain estimated, not exact durations.
+- Materials Science (Fall 2025) and CAD/Fabrication (Fall 2024) match the existing About coursework page; college transcript itself could not be located, so the two project dates remain course-term estimates. No transcript or private identifiers published.
+- Theatre end date Spring 2026 entered on Gantt as supplied; existing Experience page identifies high-school set crew ending 2024 and high-school transcript confirms graduation in May 2024. Need to clarify whether theatre participation continued after graduation before changing that Experience entry. Other employment labels aligned with supplied dates. Milestones sorted by latest reported project end and dates aligned.

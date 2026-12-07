@@ -1,31 +1,37 @@
 /* Rack and pinion timeline. All geometry is drawn in CSS-pixel SVG units. */
-.timeline-gear{display:none;position:absolute;top:48px;bottom:45px;left:calc(50% - 86px);width:172px;height:calc(100% - 93px);pointer-events:none;z-index:1;overflow:hidden;color:var(--accent)}
-.timeline-gear[hidden]{display:none}
-.gear-timeline-ready .timeline-gear:not([hidden]){display:block}
+.timeline-gear-lane{display:none;position:absolute;top:48px;bottom:45px;left:calc(50% - 100px);width:200px;height:calc(100% - 93px);pointer-events:none;z-index:1;overflow:hidden;color:var(--accent)}
+.timeline-gear-lane[hidden]{display:none}
+.gear-timeline-ready .timeline-gear-lane:not([hidden]){display:block}
+.timeline-gear{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.timeline-pinion-carriage{position:absolute;top:0;left:0;contain:layout paint style;will-change:transform;pointer-events:none}
+.timeline-pinion-carriage>svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:hidden;pointer-events:none}
+.timeline-pinion-carriage>.timeline-wheel{transform-origin:50% 50%;will-change:transform}
+:root[data-motion=reduce] .timeline-pinion-carriage,:root[data-motion=reduce] .timeline-wheel{will-change:auto}
+@media(prefers-reduced-motion:reduce){.timeline-pinion-carriage,.timeline-pinion-carriage>.timeline-wheel{will-change:auto}}
 .gear-timeline-ready.milestone-axis:before{display:none}
 .timeline-gear .timeline-rack{fill:var(--accent);fill-opacity:.28;stroke:var(--accent);stroke-opacity:.78;stroke-width:.7;stroke-linejoin:round}
-.timeline-gear .timeline-teeth{fill:var(--panel2);stroke:var(--accent);stroke-width:1.1;stroke-linejoin:round}
-.timeline-gear .timeline-wheel-ring{fill:none;stroke:var(--accent);stroke-opacity:.42;stroke-width:.65}
-.timeline-gear .timeline-wheel-holes circle{fill:var(--bg);stroke:var(--accent);stroke-opacity:.8;stroke-width:.75}
-.timeline-gear .timeline-hub{fill:var(--bg);stroke:var(--accent);stroke-width:1}
+.timeline-gear-lane .timeline-teeth{fill:var(--panel2);stroke:var(--accent);stroke-width:1.1;stroke-linejoin:round}
+.timeline-gear-lane .timeline-wheel-ring{fill:none;stroke:var(--accent);stroke-opacity:.42;stroke-width:.65}
+.timeline-gear-lane .timeline-wheel-holes circle{fill:var(--bg);stroke:var(--accent);stroke-opacity:.8;stroke-width:.75}
+.timeline-gear-lane .timeline-hub{fill:var(--bg);stroke:var(--accent);stroke-width:1}
 .timeline-gear-month{fill:var(--accent);font:650 9px var(--font-tech,monospace)}
 .timeline-gear-year{fill:var(--ink);font:750 18px var(--font-body,system-ui)}
-.timeline-discovery .gear-timeline-ready .milestone{grid-template-columns:minmax(0,1fr) 172px minmax(0,1fr)}
+.timeline-discovery .gear-timeline-ready .milestone{grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr)}
 .timeline-discovery .gear-timeline-ready .milestone-dot{justify-self:start;margin-left:-13px}
 .timeline-discovery .gear-timeline-ready .milestone-left .milestone-label:after{right:-9px;width:9px}
-.timeline-discovery .gear-timeline-ready .milestone-right .milestone-label:after{left:-163px;width:163px}
-.timeline-discovery .gear-timeline-ready .milestone-left .milestone-preview{left:calc(50% + 92px)}
-.timeline-discovery .gear-timeline-ready .milestone-right .milestone-preview{right:calc(50% + 92px)}
-.timeline-discovery .gear-timeline-ready .milestone-preview{width:calc(50% - 100px)}
+.timeline-discovery .gear-timeline-ready .milestone-right .milestone-label:after{left:-191px;width:191px}
+.timeline-discovery .gear-timeline-ready .milestone-left .milestone-preview{left:calc(50% + 106px)}
+.timeline-discovery .gear-timeline-ready .milestone-right .milestone-preview{right:calc(50% + 106px)}
+.timeline-discovery .gear-timeline-ready .milestone-preview{width:calc(50% - 114px)}
 .timeline-discovery .gear-timeline-ready .milestone-dot:after{display:none}
 .timeline-discovery .gear-timeline-ready .milestone-preview:before{width:6px}
 .timeline-discovery .gear-timeline-ready .milestone-left .milestone-preview:before{left:-6px}
 .timeline-discovery .gear-timeline-ready .milestone-right .milestone-preview:before{right:-6px}
-.timeline-discovery .gear-timeline-ready .milestone-left .milestone-preview:after{left:-172px;width:172px}
+.timeline-discovery .gear-timeline-ready .milestone-left .milestone-preview:after{left:-200px;width:200px}
 .timeline-discovery .gear-timeline-ready .milestone-right .milestone-preview:after{right:-22px;width:22px}
 @media(max-width:760px),(hover:none),(pointer:coarse){
- .timeline-gear{left:0;width:78px}
- .timeline-discovery .gear-timeline-ready .milestone{grid-template-columns:78px minmax(0,1fr) 44px;column-gap:8px}
+ .timeline-gear-lane{left:0;width:92px}
+ .timeline-discovery .gear-timeline-ready .milestone{grid-template-columns:92px minmax(0,1fr) 44px;column-gap:8px}
  .timeline-discovery .gear-timeline-ready .milestone-dot{margin-left:-9px;width:36px}
  .timeline-discovery .gear-timeline-ready .milestone-dot span{width:10px;height:10px;box-shadow:none}
  .timeline-discovery .gear-timeline-ready .milestone:is(.milestone-left,.milestone-right) .milestone-preview{width:100%;left:auto;right:auto}

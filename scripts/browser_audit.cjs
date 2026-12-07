@@ -65,12 +65,24 @@ const assert=require('node:assert/strict');
      const gear=page.locator('.timeline-gear');await gear.scrollIntoViewIfNeeded();await page.waitForFunction(()=>!!document.querySelector('.timeline-gear')?.dataset.rotation);
      assert(await gear.isVisible(),'rack and pinion visible');assert.equal(await gear.getAttribute('aria-hidden'),'true');
      const readGear=()=>gear.evaluate(el=>({p:+el.dataset.pitch,r:+el.dataset.pitchRadius,n:+el.dataset.teeth,y:+el.dataset.travel,angle:+el.dataset.rotation}));
-     const rest=await readGear();assert(Math.abs(rest.r-(await page.evaluate(()=>matchMedia('(max-width:760px),(hover:none),(pointer:coarse)').matches)?26.04:52.5))<1e-8,'enlarged pinion pitch radius');assert(Math.abs(rest.p*rest.n-2*Math.PI*rest.r)<1e-8,'matching circular pitch');
+     const rest=await readGear();assert(Math.abs(rest.r-(await page.evaluate(()=>matchMedia('(max-width:760px),(hover:none),(pointer:coarse)').matches)?31.5:63))<1e-8,'enlarged pinion pitch radius');assert(Math.abs(rest.p*rest.n-2*Math.PI*rest.r)<1e-8,'matching circular pitch');
      assert(Math.abs(rest.angle-(180+180/rest.n+rest.y/rest.r*180/Math.PI))<1e-8,'initial phase');
      await page.emulateMedia({reducedMotion:'no-preference'});
      await page.evaluate(()=>{const el=document.querySelector('.timeline-gear');window.scrollTo(0,el.getBoundingClientRect().top+scrollY-100);});await page.waitForTimeout(150);const a=await readGear();
      await page.evaluate(()=>window.scrollBy(0,137));await page.waitForTimeout(150);const b=await readGear();
      assert(Math.abs(b.y-a.y)>20,'pinion advances with scroll');assert(Math.abs((b.angle-a.angle)*Math.PI/180*b.r-(b.y-a.y))<1e-6,'no slip pitch-radius rotation');
+     // The rack is static during scrolling and the moving pinion is a separate layer.
+     assert.equal(await gear.locator('.timeline-pinion-carriage').count(),0);
+     assert(await page.locator('.timeline-pinion-carriage').evaluate(el=>getComputedStyle(el).transform!=='none'),'composited carriage');
+     if(width>=1200){
+      const box=await page.locator('.milestone-axis').boundingBox();await page.mouse.move(box.x+box.width/2,400);
+      const trace=await page.evaluate(()=>{window.__gearTrace=[];let n=0;const run=()=>{const g=document.querySelector('.timeline-gear');window.__gearTrace.push({s:scrollY,y:+g.dataset.travel,a:+g.dataset.rotation});if(++n<36)requestAnimationFrame(run);};requestAnimationFrame(run);return true;});
+      await page.mouse.wheel(0,120);await page.waitForTimeout(800);
+      const samples=await page.evaluate(()=>window.__gearTrace);
+      assert(new Set(samples.map(x=>x.s)).size>3,'wheel notch eased over multiple frames');
+      assert(Math.abs(samples.at(-1).s-samples[0].s-120)<5,'wheel travel preserved');
+      assert(samples.every(x=>Math.abs(x.a-(180+180/rest.n+x.y/rest.r*180/Math.PI))<1e-6),'meshing preserved through wheel animation');
+     }
      await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(100);const fixed=await readGear();await page.evaluate(()=>window.scrollBy(0,80));await page.waitForTimeout(100);assert.equal((await readGear()).angle,fixed.angle,'reduced-motion gear stays stationary');
      for(const row of await page.locator('[data-milestone]').all()){
       const toggle=row.locator('.milestone-toggle'),preview=row.locator('.milestone-preview'),img=preview.locator('img');

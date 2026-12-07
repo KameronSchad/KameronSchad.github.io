@@ -20,7 +20,7 @@ async function matrix(){
      if(path==='about.html'&&width>=1440){const scene=await pg.locator('.workshop-scene').boundingBox();assert(scene&&scene.height<650,'workshop height');}
      if(path==='settings.html')assert.equal(await pg.locator('.workshop-settings,[data-mechanical-demo]').count(),0);
      if(path==='timeline.html')assert.deepEqual(await pg.locator('.career-group span:first-child').allTextContents(),['PROJECTS','WORK & LEADERSHIP','EDUCATION & CLASSES']);
-     if(width===390||width===1440)await pg.screenshot({path:out+'/'+name+'-'+width+'-'+theme+'-'+path.replaceAll('/','-')+'.png',timeout:10000,animations:'disabled'});
+     if(width===390||width===1440){await pg.evaluate(async()=>{await document.fonts.ready;const imgs=[...document.images].filter(i=>{const r=i.getBoundingClientRect();return r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>0&&r.left<innerWidth&&r.right>0});await Promise.all(imgs.map(i=>Promise.race([i.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('visible image decode timeout: '+i.src)),6000))])));});await pg.screenshot({path:out+'/'+name+'-'+width+'-'+theme+'-'+path.replaceAll('/','-')+'.png',timeout:10000,animations:'disabled'});}
      assert.deepEqual(errors,[]);results.push({label,passed:true});
     }catch(e){failures.push(label+': '+e.message);results.push({label,passed:false});}
     finally{pg.off('pageerror',record);}

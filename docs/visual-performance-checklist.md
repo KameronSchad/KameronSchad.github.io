@@ -1,8 +1,8 @@
 # Portfolio visual and performance refinement — master checklist
 
-Updated 2026-12-06 · Iteration 8
+Updated 2026-12-06 · Iteration 9
 
-**Status: 77/85 implemented or verified; production deployment and targeted review pending.** Checks record implemented work or completed tests as specified; they do not imply visual approval.
+**Status: 78/85 implemented or verified; targeted checks and final visual confirmation pending.** Checks record implemented work or completed tests as specified; they do not imply visual approval.
 
 ## Design constraints
 
@@ -93,23 +93,23 @@ Updated 2026-12-06 · Iteration 8
 
 ## Phase 6 — Performance
 
-- [x] Create responsive image sizes — validated build merged; live deployment pending
-- [x] Optimize photo-based SVG assets — validated build merged; live deployment pending
-- [x] Optimize large CFD field previews — validated build merged; live deployment pending
+- [x] Create responsive image sizes — validated build merged and deployed; post-merge regression passed
+- [x] Optimize photo-based SVG assets — validated build merged and deployed; post-merge regression passed
+- [x] Optimize large CFD field previews — validated build merged and deployed; post-merge regression passed
 - [x] Audit eager versus lazy image loading
-- [ ] Verify deferred video loading
+- [x] Verify deferred video loading — normal-motion homepage selected-video playback and wrench play-on-demand passed; unselected videos not requested
 - [ ] Verify deferred 3D model loading
 - [x] Split shared JavaScript into focused modules
 - [ ] Consolidate overlapping CSS definitions
-- [x] Minify production assets — validated build merged; live deployment pending
+- [x] Minify production assets — validated build merged and deployed; post-merge regression passed
 - [x] Audit unused and duplicate assets (inventory reviewed; retain originals and historical assets)
 - [ ] Verify hidden-tab animation suspension
 - [ ] Verify reduced-motion behavior
 
 ## Phase 7 — Final validation
 
-- [x] Run desktop Lighthouse audit — four representative pages; scores not yet reviewed
-- [x] Run mobile Lighthouse audit — four representative pages; scores not yet reviewed
+- [x] Run desktop Lighthouse audit — four representative pages; reviewed: desktop 100/100 on all four
+- [x] Run mobile Lighthouse audit — reviewed: scores 93, 94, 93, 96; homepage and rocket LCP slightly exceed 2.5 s
 - [x] Test 320–1920 px screen widths — 324/324 browser cases
 - [x] Test light and dark themes on mobile and desktop — passed
 - [x] Test Chrome, Safari and Firefox — Chromium, WebKit and Firefox passed; native Safari not tested
@@ -188,3 +188,10 @@ Updated 2026-12-06 · Iteration 8
 - Lighthouse scores and visual screenshots not yet inspected. Production deployment of optimized files requires confirmation. Portrait and precise dates remain deferred.
 
 - Post-merge review caught relative minified asset paths on 404.html; restored root-absolute paths and updated build to retain absolute references. Added a nested 404 regression check. Added targeted normal-motion media tests and controlled visibility event tests, plus Lighthouse metric extraction from the prior report. These new results are pending; do not mark remaining motion tests complete prematurely.
+
+## Iteration 9 notes
+
+- Latest production deployment, post-merge regression and repeated optimization build passed. Lighthouse optimized CI scores: desktop homepage/directory/rocket/About 100 each; mobile 93/94/93/96. Mobile LCP 2.55/2.48/2.63/2.25 s; all CLS <0.007. Desktop homepage and rocket plus mobile rocket have accessibility score 96 due to the deliberately small hidden fasteners; all other sampled accessibility scores 100. No real-user INP measurement.
+- Actual Phase 7 and latest regression screenshots reviewed at desktop/mobile, light/dark, including the full workshop. Workshop fits desktop; polished consistent visual system; mobile client-project caption wraps/clips and portrait remains weak. Fixed portrait evidence caption wrapping/stacking, preserved original image and links. Some Phase 7 initial captures occurred before image decoding; updated final screenshot capture to await visible images/fonts. Full recruiter review remains open until updated screenshot confirmation.
+- Targeted test passed normal-motion selected homepage video and background visibility pause/resume, live reduced-motion toggle, wrench deferred video, helmet opt-in CAD, claw proximity loading. Rocket test incorrectly treated all GLB requests as detailed CAD, but point cloud legitimately loads near viewport. Tightened point-cloud boot to 15% visible stage threshold; amended test to distinguish point cloud mesh from detailed CAD imports and verify both independently, plus point-cloud visibility/motion. New results pending.
+- Consolidated redundant Gantt axis declarations into canonical seven-year definitions in both source and served minified CSS. Pegboard and interaction extraction already consolidated; wider historical CSS layering remains a deliberate compatibility concern. Do not claim whole stylesheet deduplicated without equivalence testing.

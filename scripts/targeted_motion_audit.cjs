@@ -34,9 +34,26 @@ const results=[],errors=[];
  await run('Helmet CAD waits for explicit load','projects/helmet-mount.html',async(p,urls)=>{
    assert.equal(modelRequest(urls).length,0);await p.locator('[data-helmet-load]').scrollIntoViewIfNeeded();assert.equal(modelRequest(urls).length,0);await p.locator('[data-helmet-load]').click();await p.waitForFunction(()=>document.querySelector('[data-helmet-viewer]').dataset.viewerReady==='true');assert(modelRequest(urls).length>0);
  });
- await run('Rocket CAD deferred until explicit load','projects/nose-cone-drag.html',async(p,urls)=>{
-   assert.equal(modelRequest(urls).length,0);const toggle=p.locator('#rocket-static-toggle');assert(await toggle.isChecked());await toggle.scrollIntoViewIfNeeded();const pending=p.waitForRequest(r=>/\.glb(?:[?#]|$)/.test(r.url()));await toggle.uncheck();await pending;
-   await p.waitForFunction(()=>document.querySelector('#rocket-model-status').textContent.includes('Rotate, pan or zoom'));
+ await run('Rocket point cloud starts at visible stage; detailed CAD is opt-in','projects/nose-cone-drag.html',async(p,urls)=>{
+   const imports=()=>urls.filter(u=>/three@0\.170\.0|GLTFLoader\.js|OrbitControls\.js/.test(u));
+   assert.equal(imports().length,0,'detailed CAD imports before opt-in');
+   const stage=p.locator('#rocket-morph .point-stage');const stageBox=await stage.boundingBox();
+   if(stageBox.y>=900)assert.equal(modelRequest(urls).length,0,'point mesh requested while stage offscreen');
+   await stage.scrollIntoViewIfNeeded();
+   await p.waitForFunction(()=>!document.querySelector('#rocket-morph canvas').hidden);
+   assert(modelRequest(urls).length>0,'point mesh did not load when visible');
+   assert.equal(imports().length,0,'point cloud must not load detailed CAD modules');
+   await p.evaluate(()=>window.testVisibility(true));
+   const before=modelRequest(urls).length;
+   await p.waitForTimeout(2800);
+   assert.equal(modelRequest(urls).length,before,'hidden point cloud requested another profile');
+   await p.evaluate(()=>window.testVisibility(false));
+   await p.emulateMedia({reducedMotion:'reduce'});
+   await p.waitForFunction(()=>document.querySelector('#rocket-morph [data-auto]').getAttribute('aria-pressed')==='false');
+   const toggle=p.locator('#rocket-static-toggle');assert(await toggle.isChecked());
+   await toggle.scrollIntoViewIfNeeded();assert.equal(imports().length,0);
+   const pending=p.waitForRequest(r=>/three@0\.170\.0/.test(r.url()));await toggle.uncheck();await pending;
+   await p.waitForFunction(()=>document.querySelector('#rocket-model-status').textContent.includes('Rotate, pan or zoom'),{},{timeout:30000});
  });
  await run('Claw model proximity loading','projects/claw-machine.html',async(p,urls)=>{
    assert(!urls.some(u=>u.includes('claw-assembly-renderer.js')),'assembly renderer loaded before scroll');const pending=p.waitForRequest(r=>r.url().includes('claw-assembly-renderer.js'));await p.locator('#interactive-gantry').scrollIntoViewIfNeeded();await pending;

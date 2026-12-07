@@ -205,3 +205,5 @@ Updated 2026-12-06 · Iteration 9
 ## Scroll timeline rack and pinion
 
 - Added timeline-only 24-tooth involute rack-and-pinion indicator with 20° pressure angle, common circular pitch, 0.12-module combined backlash, and root clearance. Pinion rotation is derived directly from its displacement along the stationary rack, with initial tooth-gap phase. Month/season and year follow nearest milestone, not interpolated project dates. Reduced-motion mode freezes the pinion; no continuous animation loop. Responsive layout retains all project links and date ranges. Added browser assertions for pitch, phase, no-slip rotation and reduced motion. Source changes require deployment and rendered validation; not a manufacturing-grade gear design.
+
+- Enlarged the scrolling pinion by 25% on desktop and 24% on narrow/touch layouts, with larger month/year text, wider mechanism lanes and matching rack pitch. Existing tooth phase and no-slip rotation equations retained. Deployment and rendered verification pending.

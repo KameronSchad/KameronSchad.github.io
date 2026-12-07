@@ -15,7 +15,7 @@ const path=pts=>pts.map(([x,y],i)=>(i?'L':'M')+fmt(x)+' '+fmt(y)).join(' ')+' Z'
 let geom=null,frame=0,dirty=true,active=true,anchors=[];
 function build(){
  const w=svg.clientWidth,h=svg.clientHeight;if(!w||!h)return;
- const scale=narrow.matches?.5:1,m=3.5*scale,r=N*m/2,p=Math.PI*m,rb=r*Math.cos(alpha),ra=r+m,rr=r-1.25*m,back=.12*m;
+ const scale=narrow.matches?.62:1.25,m=3.5*scale,r=N*m/2,p=Math.PI*m,rb=r*Math.cos(alpha),ra=r+m,rr=r-1.25*m,back=.12*m;
  const pitchX=narrow.matches?14:18,cx=pitchX+r,half=(p/2-back/2)/(2*r);
  const angle=rad=>half+inv(alpha)-inv(Math.acos(Math.min(1,rb/rad)));
  const pts=[];
@@ -36,7 +36,7 @@ function build(){
  ring.setAttribute('r',fmt(rr*.91));hub.setAttribute('r',fmt(r*.59));
  holes.replaceChildren();
  for(let i=0;i<8;i++){const a=i*Math.PI/4,c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',fmt(r*.75*Math.cos(a)));c.setAttribute('cy',fmt(r*.75*Math.sin(a)));c.setAttribute('r',fmt(m*.8));holes.append(c);}
- month.style.fontSize=(9*scale)+'px';year.style.fontSize=(18*scale)+'px';month.setAttribute('y',-2*scale);year.setAttribute('y',14*scale);
+ month.style.fontSize=(10*scale)+'px';year.style.fontSize=(20*scale)+'px';month.setAttribute('y',-3*scale);year.setAttribute('y',15*scale);
  svg.setAttribute('viewBox','0 0 '+w+' '+h);geom={h,cx,r,ra,p};svg.dataset.pitch=String(p);svg.dataset.pitchRadius=String(r);svg.dataset.teeth=String(N);
  const top=svg.getBoundingClientRect().top;
  anchors=rows.map(row=>{const dot=row.querySelector('.milestone-dot').getBoundingClientRect();return {y:dot.top+dot.height/2-top,month:row.dataset.gearMonth,year:row.dataset.gearYear};});

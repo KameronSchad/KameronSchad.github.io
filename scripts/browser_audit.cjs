@@ -65,7 +65,7 @@ const assert=require('node:assert/strict');
      const gear=page.locator('.timeline-gear');await gear.scrollIntoViewIfNeeded();await page.waitForFunction(()=>!!document.querySelector('.timeline-gear')?.dataset.rotation);
      assert(await gear.isVisible(),'rack and pinion visible');assert.equal(await gear.getAttribute('aria-hidden'),'true');
      const readGear=()=>gear.evaluate(el=>({p:+el.dataset.pitch,r:+el.dataset.pitchRadius,n:+el.dataset.teeth,y:+el.dataset.travel,angle:+el.dataset.rotation}));
-     const rest=await readGear();assert(Math.abs(rest.p*rest.n-2*Math.PI*rest.r)<1e-8,'matching circular pitch');
+     const rest=await readGear();assert(Math.abs(rest.r-(await page.evaluate(()=>matchMedia('(max-width:760px),(hover:none),(pointer:coarse)').matches)?26.04:52.5))<1e-8,'enlarged pinion pitch radius');assert(Math.abs(rest.p*rest.n-2*Math.PI*rest.r)<1e-8,'matching circular pitch');
      assert(Math.abs(rest.angle-(180+180/rest.n+rest.y/rest.r*180/Math.PI))<1e-8,'initial phase');
      await page.emulateMedia({reducedMotion:'no-preference'});
      await page.evaluate(()=>{const el=document.querySelector('.timeline-gear');window.scrollTo(0,el.getBoundingClientRect().top+scrollY-100);});await page.waitForTimeout(150);const a=await readGear();

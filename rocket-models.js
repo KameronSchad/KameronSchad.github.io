@@ -69,7 +69,7 @@ async function init(){
       // Do not fit, re-center, re-orient or modify the camera. Only swap geometry.
       if(displayed)scene.remove(displayed);
       scene.add(model);displayed=model;render();
-      status.textContent='Rotate, pan or zoom. Your view is preserved when changing profiles.';
+      status.textContent='Rotate, pan, or zoom. Your view is preserved when changing profiles.';
     }catch(e){if(seq===request){staticToggle.checked=true;showMode();status.textContent='Unable to load the selected model. Static preview and STEP download are available.';}}
   }
   select.addEventListener('change',switchProfile);

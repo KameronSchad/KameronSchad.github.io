@@ -1,11 +1,12 @@
-import {createStrings, crankRadius} from './claw-routing.js?v=3';
+import {createStrings, crankRadius, controlMounts, mountAngle, liftRadiansPerUnit} from './claw-routing.js?v=4';
 // The model is baked from the April 30 SolidWorks assembly in its assembly frame. The gripper is posed to match the built machine.
 const vertex = `
   attribute vec3 position, normal;
   attribute float strand;
   varying float along;
   uniform vec3 right, up, eye, center, travel, spinAxis, pivot;
-  uniform vec2 spin,stretch;
+  uniform vec2 spin,stretch,mountRotation;
+  uniform vec4 mountSeat;
   uniform vec3 paneNormal;
   varying float cutEdge;
   uniform vec2 scale, pan;
@@ -17,8 +18,12 @@ const vertex = `
     along = strand;localPoint = position;face = normal;
     cutEdge = length(cross(paneNormal,normal));
     vec3 posed=position;posed.y+=(position.y-stretch.x)*stretch.y;
-    vec3 p = rotatePart(posed-pivot) + pivot + travel - center;
+    vec3 p = rotatePart(posed-pivot) + pivot;
     vec3 n = rotatePart(normal);
+    mat2 tilt=mat2(mountRotation.x,mountRotation.y,-mountRotation.y,mountRotation.x);
+    p.yz=tilt*(p.yz-mountSeat.xy)+mountSeat.zw;
+    n.yz=tilt*n.yz;
+    p+=travel-center;
     gl_Position = vec4(dot(p,right)*scale.x + pan.x, dot(p,up)*scale.y + pan.y, -dot(p,eye)*.12, 1.);
     surface = vec3(dot(n,right),dot(n,up),dot(n,eye));
   }`;
@@ -57,6 +62,9 @@ const fragment = `
     // Light catches the narrow machined edges of the transparent sheets.
     gl_FragColor = vec4(mix(finish,vec3(.62,.84,.88),cutEdge),min(1.,color.a*(1.+5.*cutEdge)));
   }`;
+const fixedSeat=[0,0,0,0];
+const pumpJoint=new Set(['pump','pumpShell','spring']);
+const seatRotation=[Math.cos(mountAngle),Math.sin(mountAngle)];
 const groups = ['frame','cranks','gantry','winch','claw','enclosure','base','tension'];
 // Offsets are in normalized model space. The side cranks move out along their shafts.
 const separation={
@@ -105,7 +113,9 @@ function upload(gl,buffer) {
       const extent=pos.max.map((v,i)=>v-pos.min[i]);
       paneNormal[extent.indexOf(Math.min(...extent))]=1;
     }
-    return {group,joint:p.extras?.joint,wood:p.material===4,paneNormal,spin:p.extras?.drive?p.extras:null,offset:separation[mesh.name]||[0,0,0],truck:mesh.name==='truck',position:attr(p.attributes.POSITION),normal:attr(p.attributes.NORMAL),
+    const joint=p.extras?.joint;
+    const mount=pumpJoint.has(joint)?controlMounts.pump:joint==='valve'||joint==='valveShell'?controlMounts.valve:null;
+    return {group,joint,mount,wood:p.material===4,paneNormal,spin:p.extras?.drive?p.extras:null,offset:separation[mesh.name]||[0,0,0],truck:mesh.name==='truck',position:attr(p.attributes.POSITION),normal:attr(p.attributes.NORMAL),
       index:attr(p.indices),rgb:mat.slice(0,3).map(v=>Math.pow(v,1/2.2)),alpha:mat[3],
       middle:pos.min.map((v,i)=>(v+pos.max[i])/2)};
   }));
@@ -131,7 +141,7 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error('Viewer program failed');
     gl.useProgram(program);
-    u=Object.fromEntries(['right','up','eye','center','scale','pan','color','picking','travel','spinAxis','pivot','spin','paneNormal','wood','stretch'].map(k=>[k,gl.getUniformLocation(program,k)]));
+    u=Object.fromEntries(['right','up','eye','center','scale','pan','color','picking','travel','spinAxis','pivot','spin','paneNormal','wood','stretch','mountSeat','mountRotation'].map(k=>[k,gl.getUniformLocation(program,k)]));
     attrs=['position','normal','strand'].map(k=>gl.getAttribLocation(program,k));
     attrs.slice(0,2).forEach(a=>gl.enableVertexAttribArray(a));
     routing=createStrings(gl);
@@ -233,7 +243,7 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
       jawL:[a,.00225,.2578,head],jawR:[-a,.22445,.2578,head],
       linkL:[link,.05085,.15305,0],linkR:[-link,.17585,.15305,0],
       head:[0,0,0,head],rod:[0,0,0,0,.293,-head/.026],
-      band:[0,0,0,0,.419,-head/.163],shoe:[0,0,0,demo.shoe],
+      band:[0,0,0,0,.4,-head/.142],shoe:[0,0,0,demo.shoe],
       pump:[0,0,0,-demo.pump],spring:[0,0,0,0,-.777,-demo.pump/.075],
       valve:[demo.valve,.543,-.864,0]
     };
@@ -241,13 +251,16 @@ export async function createAssembly(canvas,url,onPick,reduced,onProject) {
       const id=groups.indexOf(m.group);gl.uniform1f(u.wood,m.wood?1:0);
       const t=m.flexible?[0,0,0]:travel(m.truck?'truck':m.group);
       const j=joints[m.joint],apart=spread+(m.group==='enclosure'?demo.glass*(1-cut):0);
-      gl.uniform3f(u.travel,m.offset[0]*apart+t[0],m.offset[1]*apart+t[1]+(j?j[3]*(1-cut):0),m.offset[2]*apart+t[2]);
+      const cosine=m.mount?seatRotation[0]:1,sine=m.mount?seatRotation[1]:0;
+      gl.uniform2f(u.mountRotation,cosine,sine);
+      gl.uniform4fv(u.mountSeat,m.mount||fixedSeat);
+      gl.uniform3f(u.travel,m.offset[0]*apart+t[0],m.offset[1]*apart+t[1]+(j?cosine*j[3]*(1-cut):0),m.offset[2]*apart+t[2]+(j?sine*j[3]*(1-cut):0));
       gl.uniform2f(u.stretch,j?.[4]||0,(j?.[5]||0)*(1-cut));
       if(j){
         gl.uniform3f(u.spinAxis,0,0,1);gl.uniform3f(u.pivot,j[1],j[2],0);
         gl.uniform2f(u.spin,Math.cos(j[0]),Math.sin(j[0]));
       }else if(m.spin){
-        const a=angles[m.spin.drive]*(m.spin.scale??1);
+        const a=angles[m.spin.drive]*(m.spin.drive==='lift'?liftRadiansPerUnit:(m.spin.scale??1));
         gl.uniform3fv(u.spinAxis,m.spin.axis);gl.uniform3fv(u.pivot,m.spin.pivot);
         gl.uniform2f(u.spin,Math.cos(a),Math.sin(a));
       }else{

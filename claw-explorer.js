@@ -157,7 +157,7 @@ async function load(){
   if(loading||!near||destination!=='assembly')return;
   loading=true;
   try{
-    const {createAssembly}=await import('./claw-assembly-renderer.js?v=3');
+    const {createAssembly}=await import('./claw-assembly-renderer.js?v=4');
     renderer=await createAssembly(canvas,stage.dataset.model,choose,reduce,project);
     canvas.hidden=false;applyPose();controls();renderer.focus(selector.value);paint();
   }catch{

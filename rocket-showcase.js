@@ -69,7 +69,7 @@
     const player=new EventTarget();let t=0,paused=true,ended=false,ready=false,failed=false,raf=0,last=0,initializing=null,epoch=0;
     let body,noses,fields,masks,bodyOutline,noseOutline,particles=[],active=-1;
     const layer=document.createElement('div');layer.style.cssText='position:absolute;inset:0;background:#0d1722;overflow:hidden;';
-    layer.setAttribute('role','img');layer.setAttribute('aria-label','Rocket CAD assembly followed by biconic, hemisphere and blunt CFD velocity magnitude and projected velocity tracers at 120 mph.');
+    layer.setAttribute('role','img');layer.setAttribute('aria-label','Rocket CAD assembly followed by biconic, hemisphere, and blunt CFD velocity magnitude and projected velocity tracers at 120 mph.');
     const display=canvas(W*2,H*2),ctx=display.getContext('2d');display.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;';ctx.setTransform(2,0,0,2,0,0);layer.append(display);
     const status=document.createElement('div');status.style.cssText='position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#b7cbd6;font:600 14px system-ui;background:#0d1722;';status.textContent='Rocket aerodynamics · preparing original CAD and solved CFD';layer.append(status);
     old.style.visibility='hidden';stage.append(layer);

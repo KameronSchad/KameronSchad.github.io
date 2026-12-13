@@ -57,7 +57,10 @@ async function performance(){
   const card=p.locator('.project-card').first(),href=await card.getAttribute('href');
   await card.locator('.project-card-info').click();await p.waitForURL(u=>u.pathname.endsWith('/'+href));assert(await p.locator('h1').isVisible());
   await p.goto(origin+'projects.html',{waitUntil:'domcontentloaded'});const filter=p.locator('.directory-focus summary');await filter.focus();await p.keyboard.press('Enter');assert(await p.locator('.directory-focus').evaluate(e=>e.open));
-  await p.goto(origin+'index.html',{waitUntil:'domcontentloaded'});const fastener=p.locator('.phillips-screw[role="button"]').first();await fastener.focus();await p.keyboard.press('Enter');assert(await fastener.evaluate(e=>e.classList.contains('removed')));await p.keyboard.press('Escape');assert(!(await fastener.evaluate(e=>e.classList.contains('removed'))));
+  await p.goto(origin+'index.html',{waitUntil:'domcontentloaded'});const fastener=p.locator('.phillips-screw[role="button"]').first();await fastener.focus();await p.keyboard.press('Enter');
+  // The default motion setting finishes the unscrewing animation before removal.
+  await p.waitForFunction(el=>el.classList.contains('removed'),await fastener.elementHandle());
+  await p.keyboard.press('Escape');assert(!(await fastener.evaluate(e=>e.classList.contains('removed'))));
  }catch(e){failures.push('keyboard/navigation/hidden fastener: '+e.message);}
  await fast.close();await browser.close();
 }

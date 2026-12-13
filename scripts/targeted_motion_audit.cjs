@@ -52,8 +52,13 @@ const results=[],errors=[];
    await p.emulateMedia({reducedMotion:'reduce'});
    await p.waitForFunction(()=>document.querySelector('#rocket-morph [data-auto]').getAttribute('aria-pressed')==='false');
    const toggle=p.locator('#rocket-static-toggle');assert(await toggle.isChecked());
+   const archive=p.locator('details').filter({has:toggle});
+   if(!await archive.evaluate(el=>el.open))await archive.locator(':scope > summary').click();
    await toggle.scrollIntoViewIfNeeded();assert.equal(imports().length,0);
-   const pending=p.waitForRequest(r=>/three@0\.170\.0/.test(r.url()));await toggle.uncheck();await pending;
+   await Promise.all([
+    p.waitForRequest(r=>/three@0\.170\.0/.test(r.url())),
+    toggle.uncheck()
+   ]);
    await p.waitForFunction(()=>document.querySelector('#rocket-model-status').textContent.includes('Rotate, pan, or zoom'),{},{timeout:30000});
  });
  await run('Claw model proximity loading','projects/claw-machine.html',async(p,urls)=>{

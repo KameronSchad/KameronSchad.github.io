@@ -7,7 +7,7 @@
 .timeline-pinion-carriage>svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:hidden;pointer-events:none}
 .timeline-pinion-carriage>.timeline-wheel{transform-origin:50% 50%;will-change:transform}
 :root[data-motion=reduce] .timeline-pinion-carriage,:root[data-motion=reduce] .timeline-wheel{will-change:auto}
-@media(prefers-reduced-motion:reduce){.timeline-pinion-carriage,.timeline-pinion-carriage>.timeline-wheel{will-change:auto}}
+
 .gear-timeline-ready.milestone-axis:before{display:none}
 .timeline-gear .timeline-rack{fill:var(--accent);fill-opacity:.28;stroke:var(--accent);stroke-opacity:.78;stroke-width:.7;stroke-linejoin:round}
 .timeline-gear-lane .timeline-teeth{fill:var(--panel2);stroke:var(--accent);stroke-width:1.1;stroke-linejoin:round}

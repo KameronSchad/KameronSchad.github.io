@@ -6,6 +6,7 @@ const results=[],errors=[];
  const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const run=async(name,path,test)=>{
   const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'no-preference'});
+  await ctx.addInitScript(()=>localStorage.setItem('portfolio.preferences.v1',JSON.stringify({motion:'system'})));
   const p=await ctx.newPage(),requests=[];p.setDefaultTimeout(15000);
   p.on('request',r=>requests.push(r.url()));p.on('pageerror',e=>errors.push(name+': '+e.message));
   // Controlled visibility change, to exercise the application's event handlers.
@@ -53,7 +54,7 @@ const results=[],errors=[];
    const toggle=p.locator('#rocket-static-toggle');assert(await toggle.isChecked());
    await toggle.scrollIntoViewIfNeeded();assert.equal(imports().length,0);
    const pending=p.waitForRequest(r=>/three@0\.170\.0/.test(r.url()));await toggle.uncheck();await pending;
-   await p.waitForFunction(()=>document.querySelector('#rocket-model-status').textContent.includes('Rotate, pan or zoom'),{},{timeout:30000});
+   await p.waitForFunction(()=>document.querySelector('#rocket-model-status').textContent.includes('Rotate, pan, or zoom'),{},{timeout:30000});
  });
  await run('Claw model proximity loading','projects/claw-machine.html',async(p,urls)=>{
    assert(!urls.some(u=>u.includes('claw-assembly-renderer.js')),'assembly renderer loaded before scroll');const pending=p.waitForRequest(r=>r.url().includes('claw-assembly-renderer.js'));await p.locator('#interactive-gantry').scrollIntoViewIfNeeded();await pending;

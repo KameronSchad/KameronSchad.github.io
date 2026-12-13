@@ -1,6 +1,6 @@
 /* Progressive enhancement: project filters, ordering, section navigation, image lightbox and mobile nav. */
 (() => {
-  const reduceMotion=document.documentElement.dataset.motion==='reduce'||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduceMotion=document.documentElement.dataset.motion==='reduce';
   const mobile=document.querySelector('[data-menu-toggle]');
   const nav=document.getElementById('main-navigation');
   if(mobile&&nav){
@@ -81,6 +81,13 @@
       next?.addEventListener('click',()=>{show(active+1);start();});
       const setPause=()=>{if(pause){pause.textContent=playing?'Pause':'Play';pause.setAttribute('aria-label',playing?'Pause slideshow':'Play slideshow');pause.setAttribute('aria-pressed',String(!playing));}};
       pause?.addEventListener('click',()=>{playing=!playing;setPause();start();});
+      new MutationObserver(()=>{
+        if(document.documentElement.dataset.motion==='reduce'){
+          playing=false;
+          stop();
+          setPause();
+        }
+      }).observe(document.documentElement,{attributeFilter:['data-motion']});
       document.addEventListener('visibilitychange',start);
       carousel.addEventListener('focusin',stop);
       carousel.addEventListener('focusout',e=>{if(!carousel.contains(e.relatedTarget))start();});

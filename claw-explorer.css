@@ -77,7 +77,7 @@
 .assembly-labels {transition:opacity .22s ease}
 .assembly-labels.returning {opacity:0;visibility:hidden;transition:none}
 .assembly-labels path {stroke-opacity:.84}
-@media(prefers-reduced-motion:reduce){.assembly-labels{transition:none}}
+
 :root[data-motion=reduce] .assembly-labels {transition:none}
 
 .machine-explorer .part-demo {top:.6rem;right:.6rem}
@@ -88,9 +88,7 @@
 .assembly-labels .active circle {r:7px;fill:#affff3}
 :root[data-theme=light] .assembly-labels path {stroke:#254550}
 :root[data-theme=light] .assembly-labels .active path {stroke:#007a73}
-@media(prefers-reduced-motion:no-preference){
-  :root:not([data-motion=reduce]) .assembly-labels :is(path,circle) {transition:stroke .16s,r .18s,stroke-width .16s}
-}
+:root:not([data-motion=reduce]) .assembly-labels :is(path,circle) {transition:stroke .16s,r .18s,stroke-width .16s}
 
 /* Phase 4: clarify the existing interactive assembly, no changes to geometry. */
 .machine-explorer .explorer-heading{margin-bottom:16px;gap:12px}

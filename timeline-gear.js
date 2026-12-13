@@ -7,8 +7,7 @@ const rows=[...axis.querySelectorAll('[data-gear-year]')];
 if(!rows.length)return;
 const N=24,alpha=20*Math.PI/180,inv=a=>Math.tan(a)-a;
 const narrow=matchMedia('(max-width:760px),(hover:none),(pointer:coarse)');
-const motion=matchMedia('(prefers-reduced-motion:reduce)');
-const reduced=()=>motion.matches||document.documentElement.dataset.motion==='reduce';
+const reduced=()=>document.documentElement.dataset.motion==='reduce';
 const rack=svg.querySelector('.timeline-rack'),carriage=lane.querySelector('.timeline-pinion-carriage'),pinion=lane.querySelector('.timeline-pinion'),wheel=lane.querySelector('.timeline-wheel'),teeth=wheel.querySelector('.timeline-teeth'),ring=wheel.querySelector('.timeline-wheel-ring'),holes=wheel.querySelector('.timeline-wheel-holes'),hub=pinion.querySelector('.timeline-hub'),month=pinion.querySelector('.timeline-gear-month'),year=pinion.querySelector('.timeline-gear-year');
 const fmt=n=>Number(n.toFixed(4));
 const path=pts=>pts.map(([x,y],i)=>(i?'L':'M')+fmt(x)+' '+fmt(y)).join(' ')+' Z';
@@ -108,7 +107,7 @@ axis.addEventListener('wheel',e=>{
 },{passive:false});
 for(const event of ['pointerdown','touchstart','keydown'])window.addEventListener(event,stopWheel,{passive:true});
 window.addEventListener('resize',resize,{passive:true});
-narrow.addEventListener?.('change',()=>{stopWheel();resize();});motion.addEventListener?.('change',()=>{stopWheel();resize();});
+narrow.addEventListener?.('change',()=>{stopWheel();resize();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopWheel();if(frame){cancelAnimationFrame(frame);frame=0;}}else resize();});
 new MutationObserver(()=>{stopWheel();resize();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
 if('ResizeObserver'in window){const observer=new ResizeObserver(resize);observer.observe(axis);const main=axis.closest('main');if(main)observer.observe(main);}

@@ -7,7 +7,7 @@ const root=document.getElementById('rocket-morph');if(!root)return;
 const canvas=root.querySelector('canvas'),fallback=root.querySelector('[data-morph-fallback]'),stage=root.querySelector('.point-stage'),title=root.querySelector('[data-profile-name]'),stats=root.querySelector('[data-profile-stats]'),status=root.querySelector('[data-point-status]'),toggle=root.querySelector('[data-auto]'),reset=root.querySelector('[data-reset]'),buttons=[...root.querySelectorAll('[data-profile]')];
 const names=['blunt','hemisphere','biconic','conic','bowed','elliptical','parabolic','ogive'];
 const cdM=[1.630013214977947,.6985770921334058,.7761967690371177,.7761967690371177,.6985770921334058,.6985770921334058,.620957415229694,.6985770921334058],cdC=[.8511438452256808,.45500125855716766,.30543783042798295,.3516602913617792,.3487214962932796,.35360322364701385,.330129324166046,.35621735035476376];
-const reduced=()=>document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced=()=>document.documentElement.dataset.motion==='reduce';
 const COUNT=17000;
 let current=7,target=7,auto=!reduced(),visible=true,ready=false,loading=false,started=0,hold=0,last=0,transition=0,angle=.24,pitch=-.18,drag=null,frame=0,version=0;
 const meshes=new Map(),clouds=new Map();
@@ -72,7 +72,6 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;fa
 if('IntersectionObserver'in window)new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){last=0;hold=performance.now();request();if(!ready)fallbackRun();}else{cancelAnimationFrame(frame);frame=0;clearInterval(fallbackTimer);}}, {rootMargin:'100px'}).observe(root);
 new ResizeObserver(()=>{if(ready)render();}).observe(stage);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0;clearInterval(fallbackTimer);}else if(ready){last=0;hold=performance.now();request();}else fallbackRun();});
-const motion=matchMedia('(prefers-reduced-motion: reduce)');motion.addEventListener('change',()=>{if(reduced()){auto=false;show(current,target);if(ready&&started){transition=1;finish();render();}else fallbackRun();}else request();});
 new MutationObserver(()=>{if(reduced()){auto=false;show(current,target);if(ready&&started){transition=1;finish();}clearInterval(fallbackTimer);}if(ready&&visible&&!document.hidden){render();request();}}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-motion']});
 show(current);if(!gl){failed=true;fallbackShow(current);fallbackRun();return;}
 (async()=>{try{initGL();const initial=current,model=await load(initial);const selected=current;from=to=selected===initial?sample(model,COUNT):await getNose(selected);clouds.set(selected,Promise.resolve(to));upload(to,to);ready=true;canvas.hidden=false;fallback.hidden=true;status.textContent='';hold=performance.now();show(current);render();request();}catch(e){console.warn('Rocket point cloud:',e);failed=true;fallbackShow(current);fallbackRun();}})();

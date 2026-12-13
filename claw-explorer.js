@@ -6,7 +6,7 @@ const schematic=stage.querySelector('.corexy-plane');
 const line=stage.querySelector('.cut-line');
 const selector=root.querySelector('#machine-part');
 const tabs=[...root.querySelectorAll('[data-machine-view]')];
-const reduce=()=>document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduce=()=>document.documentElement.dataset.motion==='reduce';
 let renderer,loading=false,near=false,visible=false,animation=0,progress=0,destination='assembly';
 const labels=stage.querySelector('.assembly-labels');
 const back=stage.querySelector('.whole-machine');
@@ -153,6 +153,15 @@ explode.addEventListener('click',()=>{
   tick(begin);
 });
 selector.addEventListener('change',()=>choose(selector.value));
+new MutationObserver(()=>{
+  if(reduce()){
+    stopCycle();
+    dismissDemo();
+  }else if(root.dataset.view==='assembly'&&selector.value!=='overview'){
+    demoButton.hidden=false;
+    demoButton.textContent='Resume demo';
+  }
+}).observe(document.documentElement,{attributeFilter:['data-motion']});
 async function load(){
   if(loading||!near||destination!=='assembly')return;
   loading=true;

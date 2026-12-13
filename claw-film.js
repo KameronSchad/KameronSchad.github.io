@@ -2,7 +2,7 @@
    rotation is opt-in. Offscreen and background-tab playback always stops. */
 (()=>{const root=document.getElementById('engineering-showcase');if(!root)return;
 const slides=[...root.querySelectorAll('[data-showcase-slide]')],tabs=[...root.querySelectorAll('[data-showcase-select]')],videos=slides.map(s=>s.querySelector('video')),toggle=root.querySelector('[data-showcase-toggle]');
-const motionQuery=matchMedia('(prefers-reduced-motion: reduce)'),reduced=()=>document.documentElement.dataset.motion==='reduce'||motionQuery.matches,saveData=navigator.connection?.saveData===true;
+const reduced=()=>document.documentElement.dataset.motion==='reduce',saveData=navigator.connection?.saveData===true;
 const hoverCapable=matchMedia('(hover:hover) and (pointer:fine)').matches;
 let index=Math.max(0,slides.findIndex(s=>!s.hidden)),auto=false,manual=!reduced()&&!saveData,visible=false,hover=false,focused=false,timer=0,epoch=0,failed=false;
 const current=()=>videos[index],clear=()=>{clearTimeout(timer);timer=0;};
@@ -24,7 +24,7 @@ toggle.addEventListener('click',()=>{if(auto||manual){auto=false;manual=false;}e
 if(hoverCapable){videos.forEach((v,i)=>{v.addEventListener('pointerenter',()=>{if(i!==index)return;hover=true;clear();});v.addEventListener('pointerleave',()=>{if(i!==index)return;hover=false;if(current().ended||failed)schedule();});});}
 root.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible')){focused=true;clear();}});root.addEventListener('focusout',e=>{if(!root.contains(e.relatedTarget)){focused=false;if(current().ended||failed)schedule();}});
 document.addEventListener('visibilitychange',sync);
-const stopReduced=()=>{if(reduced()){auto=false;manual=false;updateToggle();sync();}};motionQuery.addEventListener?.('change',stopReduced);new MutationObserver(stopReduced).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
+const stopReduced=()=>{if(reduced()){auto=false;manual=false;updateToggle();sync();}};new MutationObserver(stopReduced).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
 if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);if(hoverCapable)hover=current().matches(':hover');sync();},{threshold:.2});observer.observe(root);}else{visible=true;sync();}
 updateToggle();
 })();

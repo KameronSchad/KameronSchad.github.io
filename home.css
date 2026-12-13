@@ -79,4 +79,4 @@
  .refined-home .home-projects .project-card-info{padding:18px}
 }
 @media(max-width:360px){.refined-home .portfolio-hero{grid-template-columns:minmax(0,1fr) 88px;gap:0 10px}.refined-home .portfolio-hero h1{font-size:2rem}}
-@media(prefers-reduced-motion:reduce){.refined-home .showcase-slide.is-active{animation:none!important}}
+:root[data-motion=reduce] .refined-home .showcase-slide.is-active{animation:none!important}

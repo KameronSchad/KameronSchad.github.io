@@ -2,7 +2,7 @@
 (()=>{
   const main=document.querySelector('main');if(!main)return;
 
-  const reduced=()=>document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced=()=>document.documentElement.dataset.motion==='reduce';
   const top=document.createElement('button');top.type='button';top.className='portfolio-top';top.setAttribute('aria-label','Back to top');top.setAttribute('aria-hidden','true');top.tabIndex=-1;top.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V6m-6 6 6-6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';document.body.append(top);
   const scroll=()=>{const shown=window.scrollY>420;top.classList.toggle('is-visible',shown);top.setAttribute('aria-hidden',String(!shown));top.tabIndex=shown?0:-1;};window.addEventListener('scroll',scroll,{passive:true});scroll();top.addEventListener('click',()=>{const target=document.querySelector('h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}window.scrollTo({top:0,behavior:reduced()?'auto':'smooth'});});
   if(main.querySelector('.case-toc'))main.classList.add('has-side-toc');
@@ -41,7 +41,7 @@
     revealStatus=document.createElement('p');revealStatus.className='mechanical-restore mechanical-reveal-status';revealStatus.setAttribute('role','status');revealStatus.hidden=true;document.body.append(revealStatus);
    }
    if(!chamber&&!chamberLoading&&!chamberFailed){
-    chamberLoading=true;const script=document.querySelector('script[src*="mechanical.js"]'),url=new URL('clockwork-compositor.js?v=26',script?script.src:location.href);
+    chamberLoading=true;const script=document.querySelector('script[src*="mechanical.js"]'),url=new URL('clockwork-compositor.js?v=27',script?script.src:location.href);
     import(url.href).then(m=>{chamber=m.createClockworkCompositor();requestScene();}).catch(e=>{chamberFailed=true;console.warn('Clockwork compositor unavailable',e);}).finally(()=>{chamberLoading=false;});
    }
   }

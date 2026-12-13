@@ -40,7 +40,7 @@
 .peg-hanger b{width:5px;height:5px;margin:-2.5px;z-index:2;border-radius:50%;background:radial-gradient(circle at 32% 25%,#f7fbfc,#b3bdc2 35%,#555f65 67%,#171c1e 76%)}
 .peg-tool.cradled .peg-hanger b{width:4px;height:7px;border-radius:3px;margin:-4px -2px;background:linear-gradient(100deg,#637980,#cad8d9 43%,#5c7079 80%);border-top:1px solid #fff}
 .peg-tool.off-project .peg-hanger{opacity:1;filter:none}
-@media(prefers-reduced-motion:no-preference){:root:not([data-motion=reduce]) .peg-tool[href]:is(:hover,:focus-visible) svg{animation:tool-settle .52s ease-out both}.peg-tool.cradled{--swing:-1.1deg;--rebound:.45deg}@keyframes tool-settle{0%{transform:rotate(0)}38%{transform:rotate(var(--swing,-2.8deg))}72%{transform:rotate(var(--rebound,1.1deg))}100%{transform:rotate(-.35deg)}}}
+:root:not([data-motion=reduce]) .peg-tool[href]:is(:hover,:focus-visible) svg{animation:tool-settle .52s ease-out both}.peg-tool.cradled{--swing:-1.1deg;--rebound:.45deg}@keyframes tool-settle{0%{transform:rotate(0)}38%{transform:rotate(var(--swing,-2.8deg))}72%{transform:rotate(var(--rebound,1.1deg))}100%{transform:rotate(-.35deg)}}
 .peg-result{min-height:1.3em;font-size:.8rem;color:var(--muted);margin:.35rem 0}
 .peg-index{border-top:1px solid var(--stroke);padding:.6rem 0;color:var(--muted)}
 .peg-index>summary{cursor:pointer;color:var(--ink);font-weight:600}
@@ -60,5 +60,5 @@
 @supports(corner-shape:squircle){.workshop-scene,.peg-tool,.peg-filter select{corner-shape:squircle}}
 @media(max-width:900px){.peg-board{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;gap:7px 4px}.peg-board .peg-tool{grid-column:auto;grid-row:auto;grid-template-rows:minmax(54px,1fr) auto}.peg-tool svg{width:min(100%,105px)}.tool-plate strong{font-size:.76rem}.tool-proof{font-size:.65rem}.bench-cabinet{height:105px}}
 @media(max-width:440px){.workshop-scene{padding:5px 5px 0}.peg-board{grid-template-columns:repeat(2,minmax(0,1fr));padding:24px 6px 7px}.peg-filter{width:100%}.tool-plate{padding:3px 4px}.bench-cabinets{gap:4px;padding-inline:3px}.bench-cabinet{height:90px;padding-inline:3px}.peg-tool svg{width:min(100%,96px)}}
-@media(prefers-reduced-motion:reduce){.peg-tool svg{transition:none}}
+
 :root[data-motion=reduce] .peg-tool svg{transition:none}

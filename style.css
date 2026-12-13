@@ -352,8 +352,8 @@ p { color:var(--muted); }
  .copyright { text-align:left; }
 }
 @media(prefers-reduced-motion:reduce) {
- html { scroll-behavior:auto; }
- *,*:before,*:after { animation-duration:.001ms!important; transition-duration:.001ms!important; }
+ html:not([data-motion]) { scroll-behavior:auto; }
+ html:not([data-motion]) *,html:not([data-motion]) *:before,html:not([data-motion]) *:after { animation-duration:.001ms!important; animation-iteration-count:1!important; transition-duration:.001ms!important; }
 }
 .hero-person { display:flex; align-items:center; gap:16px; margin-bottom:22px; }
 .hero-person img { width:70px; height:70px; object-fit:cover; border-radius:12px; border:1px solid #476477; }

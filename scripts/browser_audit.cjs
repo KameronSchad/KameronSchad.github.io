@@ -11,6 +11,11 @@ const assert=require('node:assert/strict');
   for(const path of pages){
    const page=await context.newPage();page.setDefaultTimeout(12000);page.setDefaultNavigationTimeout(20000);console.log('Checking',width,path);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   if(path==='timeline.html'){
+    // Exercise live OS changes with the site explicitly following the device.
+    await page.goto('http://127.0.0.1:8000/settings.html');
+    await page.locator('[name=motion][value=system]').check();
+   }
    const response=await page.goto('http://127.0.0.1:8000/'+path,{waitUntil:'domcontentloaded'});
    await page.waitForTimeout(250);
    try{
@@ -19,7 +24,20 @@ const assert=require('node:assert/strict');
     const badImages=await page.evaluate(async()=>{const urls=[...new Set([...document.images].filter(i=>i.getAttribute('src')||i.currentSrc).map(i=>i.currentSrc||i.src).filter(u=>u&&u.startsWith(location.origin+'/')))];const failures=[];for(let i=0;i<urls.length;i+=6){await Promise.all(urls.slice(i,i+6).map(async url=>{const img=new Image();img.src=url;try{await Promise.race([img.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('image decode timeout')),8000))]);if(!img.naturalWidth)failures.push(url);}catch{failures.push(url);}}));}return failures;});
     assert.deepEqual(badImages,[],'local image failed to decode');
     if(path==='index.html'||path==='projects.html')assert(await page.locator('.phillips-screw').count()>0,'site-wide hardware restored');
-    if(path==='settings.html')assert.equal(await page.locator('[data-mechanical-demo],.workshop-settings').count(),0,'no advertised clockwork demo');
+    if(path==='settings.html'){
+     assert.equal(await page.locator('[data-mechanical-demo],.workshop-settings').count(),0,'no advertised clockwork demo');
+     const motion=()=>page.locator('html').getAttribute('data-motion');
+     assert.equal(await motion(),'full','fresh visit enables full motion even on a reduced-motion device');
+     await page.locator('[name=motion][value=reduce]').check();
+     await page.reload({waitUntil:'domcontentloaded'});
+     assert.equal(await motion(),'reduce','saved reduction survives reload');
+     await page.locator('[data-preference-reset]').click();
+     assert.equal(await motion(),'full','reset restores full motion');
+     await page.locator('[name=motion][value=system]').check();
+     assert.equal(await motion(),'reduce','device default follows the OS');
+     await page.locator('[name=motion][value=full]').check();
+     assert.equal(await motion(),'full','full motion overrides the OS');
+    }
     if(path==='about.html'&&width>=1200){const r=await page.locator('.workshop-scene').boundingBox();assert(r&&r.height<height-150,'entire workshop fits desktop viewport below header');assert.equal(await page.locator('.peg-tool').count(),12);}
     if(width<=760){assert(await page.locator('.mobile-resume').isVisible(),'mobile resume without menu');}
     if(path==='projects/claw-machine.html')assert.equal(await page.locator('section#claw-subsystems').count(),0,'redundant systems section removed');
@@ -108,6 +126,7 @@ const assert=require('node:assert/strict');
     assert.deepEqual(errors,[],'uncaught JavaScript exceptions');
    }catch(e){failures.push(width+' '+path+': '+e.message);}
    await page.screenshot({path:'audit-screenshots/'+width+'-'+path.replaceAll('/','-')+'.png',timeout:10000}).catch(()=>{});
+   if(path==='timeline.html')await page.evaluate(()=>localStorage.removeItem('portfolio.preferences.v1'));
    await page.close();
   }
   await context.close();

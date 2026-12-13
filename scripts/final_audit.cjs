@@ -33,6 +33,7 @@ async function matrix(){
 async function performance(){
  const browser=await chromium.launch({headless:true});
  const ctx=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark',reducedMotion:'reduce',hasTouch:true});
+ await ctx.addInitScript(()=>localStorage.setItem('portfolio.preferences.v1',JSON.stringify({motion:'reduce'})));
  const pg=await ctx.newPage();pg.setDefaultTimeout(12000);
  const cdp=await ctx.newCDPSession(pg);await cdp.send('Network.enable');await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:93750});await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
  for(const path of ['index.html','projects.html','projects/nose-cone-drag.html','projects/helmet-mount.html','projects/claw-machine.html']){

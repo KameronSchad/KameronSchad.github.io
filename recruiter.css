@@ -18,7 +18,7 @@
 .inner-hero{padding-block:clamp(28px,4vw,48px) 22px!important}.inner-hero h1{font-size:clamp(2.5rem,4.8vw,4rem)!important}.directory-grid .project-card-info{padding:16px 18px}.directory-grid .project-card-info h3{margin:8px 0;font-size:clamp(1.15rem,1.65vw,1.45rem)}.directory-grid .project-card-info>p{margin-bottom:10px}.directory-grid .project-evidence-multi{padding-block:8px}.directory-grid .card-tags{gap:5px}.internship-contact .contact-card{align-self:start}.internship-contact .internship-copy{align-self:start}.contact-card{padding:18px}.skill-matrix article{padding:11px 14px}.fabrication-tools article{padding:13px 15px}
 @media(min-width:1250px){.directory-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
-@media(min-width:901px) and (max-width:1100px){.refined-home .projects-grid.home-projects{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(prefers-reduced-motion:reduce){.refined-home .profile-frame img{transition:none!important}.refined-home .profile-frame:hover img{transform:none!important}}
+@media(min-width:901px) and (max-width:1100px){.refined-home .projects-grid.home-projects{grid-template-columns:repeat(2,minmax(0,1fr))}}:root[data-motion=reduce] .refined-home .profile-frame img{transition:none!important}:root[data-motion=reduce] .refined-home .profile-frame:hover img{transform:none!important}
 
 /* Compact role narratives and source-backed coursework. */
 .home-focus-links button{border:1px solid var(--stroke);border-radius:7px;padding:9px 11px;font:inherit;font-size:.8rem;color:var(--muted);background:var(--panel);cursor:pointer;min-height:40px}.home-focus-links button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}.role-narrative{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:center;padding:14px 16px;margin-top:9px;border:1px solid var(--stroke);border-radius:9px;background:var(--panel)}.role-narrative[hidden]{display:none!important}.role-narrative h3{font-size:1rem;margin:0 0 5px}.role-narrative p{font-size:.9rem;line-height:1.55;color:var(--muted);margin:0}.role-proof{display:grid;gap:6px;padding-left:14px;border-left:1px solid var(--stroke);font-size:.84rem}.role-proof strong{color:var(--accent)}.coursework-panel{margin:24px 0;padding:18px;border:1px solid var(--stroke);border-radius:10px;background:var(--panel)}.coursework-panel h2{margin:4px 0 12px;font-size:1.35rem}.coursework-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.coursework-grid h3{font-size:.95rem;margin:0 0 6px}.coursework-grid p,.coursework-note{font-size:.9rem;color:var(--muted);line-height:1.6}.coursework-note{margin:8px 0 0;font-size:.78rem}.audit-table-wrap{overflow:auto;border:1px solid var(--stroke);border-radius:8px;margin:15px 0}.audit-data-table{width:100%;border-collapse:collapse;font-size:.9rem;text-align:left}.audit-data-table th,.audit-data-table td{padding:10px 12px;border-bottom:1px solid var(--stroke)}.audit-data-table thead{background:var(--panel)}.audit-data-table tbody tr:last-child>*{border-bottom:0}.audit-data-table tbody th{font-weight:500}.audit-data-table td{font-variant-numeric:tabular-nums}@media(max-width:700px){.role-narrative,.coursework-grid{grid-template-columns:1fr}.role-proof{border-left:0;border-top:1px solid var(--stroke);padding:10px 0 0}}
@@ -89,7 +89,7 @@ body .simple-link{font-size:.88rem;font-weight:700;gap:7px}
 body .simple-link:hover{border-bottom-color:var(--accent)}
 :root[data-theme] body :is(a,button,summary,input,select,textarea,[tabindex]):focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}
 @media(hover:hover) and (pointer:fine){body :is(.project-card,.method-card,.capability):hover{border-color:var(--accent);box-shadow:var(--hover-shadow);transform:translateY(-2px)}body .btn:hover{transform:translateY(-1px)}}
-@media(prefers-reduced-motion:reduce){body :is(.project-card,.method-card,.capability,.btn):hover{transform:none!important}}
+
 :root[data-motion="reduce"] body :is(.project-card,.method-card,.capability,.btn):hover{transform:none!important}
 /* Engineering drawing title block, available even without JS. */
 :root[data-theme] body .site-footer{background:transparent;border:0!important;padding:var(--space-8) 0 var(--space-6)}
@@ -216,7 +216,7 @@ body .title-block-footer .copyright{grid-column:1/-1;text-align:left;white-space
  .timeline-discovery .milestone-date{font-size:.75rem}
  .timeline-discovery .milestone-title{font-size:1.05rem}
 }
-@media(prefers-reduced-motion:reduce){.timeline-discovery .milestone-preview{transition:none}}
+:root[data-motion=reduce] .timeline-discovery .milestone-preview{transition:none}
 
 /* Iteration 4: lead with work, not directory controls. */
 .project-discovery>.inner-hero{padding-block:22px 8px}
